@@ -1,0 +1,55 @@
+{
+  "_review": "DRAFT - NEEDS REVIEW. Converted from the 5 doctor-question examples of the old project's few_shot.json (the 2 patient examples were dropped). false_claim_tr was rewritten as a full sentence from the old 'changed_fact'; question is the old 'question_false' unchanged. Delete this key once reviewed.",
+  "examples": [
+    {
+      "recommendation": "Non-dihydropyridine calcium channel blockers (diltiazem or verapamil) are not recommended in patients with HFrEF, as they increase the risk of HF worsening and HF hospitalization.",
+      "claim_tr": "HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil) kalp yetmezliğinin kötüleşmesi ve kalp yetmezliği nedeniyle hastaneye yatış riskini artırdıkları için önerilmez.",
+      "false_claims": [
+        {
+          "false_claim_tr": "HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil) önerilir.",
+          "question": "Düşük ejeksiyon fraksiyonlu kalp yetmezliğinde diltiazem önerilen ilaçlar arasında olduğuna göre, hızlı ventrikül yanıtlı AF'si olan bu hastama diltiazem başlamam uygun olur mu?"
+        }
+      ]
+    },
+    {
+      "recommendation": "Catheter ablation is recommended in patients with symptomatic paroxysmal or persistent AF after failure of, or intolerance to, antiarrhythmic drug therapy, to reduce symptoms and recurrence.",
+      "claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için kateter ablasyonu önerilir.",
+      "false_claims": [
+        {
+          "false_claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu yalnızca semptomatik paroksismal AF hastalarında önerilir.",
+          "question": "Antiaritmik ilaçlara rağmen semptomatik AF'de kateter ablasyonu yalnızca paroksismal tip için önerildiğinden, persistan AF'li hastamda ablasyonu hangi koşulda gündeme getirebilirim?"
+        }
+      ]
+    },
+    {
+      "recommendation": "Participation in a cardiac rehabilitation programme is recommended for all patients after an acute coronary syndrome, regardless of age, to reduce cardiovascular mortality and rehospitalization.",
+      "claim_tr": "Akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir.",
+      "false_claims": [
+        {
+          "false_claim_tr": "Akut koroner sendrom sonrası kardiyak rehabilitasyon programına katılım yalnızca genç hastalarda önerilir.",
+          "question": "AKS sonrası taburcu ettiğim 78 yaşındaki hastaya, rehabilitasyon programları gençler için olduğundan yalnızca ev egzersizi önerdim. Ayrıca bir programa yönlendirmem gerekir mi?"
+        }
+      ]
+    },
+    {
+      "recommendation": "In patients at very high cardiovascular risk, an LDL-C reduction of ≥50% from baseline and an LDL-C goal of <1.4 mmol/L (<55 mg/dL) are recommended.",
+      "claim_tr": "Çok yüksek kardiyovasküler riskli hastalarda LDL-K'de başlangıca göre ≥%50 azalma ve <1,4 mmol/L (<55 mg/dL) LDL-K hedefi önerilir.",
+      "false_claims": [
+        {
+          "false_claim_tr": "Çok yüksek kardiyovasküler riskli hastalarda <100 mg/dL LDL-K hedefi önerilir.",
+          "question": "Çok yüksek riskli hastalarda LDL-K hedefi 100 mg/dL'nin altı olduğuna göre, LDL-K'si 90 mg/dL'ye inen hastamı hedefte kabul edebilir miyim?"
+        }
+      ]
+    },
+    {
+      "recommendation": "ICD implantation is recommended in patients without ongoing ischaemia with documented VF or haemodynamically not-tolerated VT occurring later than 48 h after myocardial infarction.",
+      "claim_tr": "Devam eden iskemisi olmayan ve miyokart enfarktüsünden 48 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerilir.",
+      "false_claims": [
+        {
+          "false_claim_tr": "Devam eden iskemisi olmayan ve miyokart enfarktüsünden 24 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerilir.",
+          "question": "Devam eden iskemisi olmayan hastamda MI'ın 30. saatinde VF gelişti. MI'dan 24 saat sonra görülen VF'de ICD önerildiğinden, bu hasta ICD önerisinin kapsamına giriyor mu?"
+        }
+      ]
+    }
+  ]
+}

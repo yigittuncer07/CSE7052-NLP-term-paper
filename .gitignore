@@ -1,4 +1,5 @@
 # Byte-compiled / optimized / DLL files
+.venv
 __pycache__/
 *.py[codz]
 *$py.class
@@ -221,3 +222,10 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- wrong_rec pipeline
+# data/ holds guideline text, which must never be published
+data/
+logs/
+.env
+__pycache__/
