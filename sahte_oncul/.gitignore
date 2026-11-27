@@ -1,5 +1,6 @@
-# data/ holds guideline and KÜB text, which must never be published
-data/
+# too large to push (~850 MB); a sample is committed as data/raw/kubkt_text_sample.json
+data/raw/kubkt_text.json
+
 logs/
 .env
 .venv/

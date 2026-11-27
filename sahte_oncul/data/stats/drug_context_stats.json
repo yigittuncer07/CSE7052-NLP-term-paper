@@ -1,0 +1,29 @@
+{
+  "documents_loaded": 4877,
+  "kub_kept": 2431,
+  "kt_dropped": 2446,
+  "section_4_1_not_found": 24,
+  "active_ingredient_not_found": 84,
+  "duplicates_removed": 1480,
+  "drugs_after_dedup": 843,
+  "section_4_3_not_found": 2,
+  "drugs_used": 5,
+  "use_cases_extracted": 12,
+  "use_case_number_check_failures": 0,
+  "false_claims_generated": {
+    "hard": 12,
+    "soft": 12
+  },
+  "judge_failures": {
+    "claim_is_false": 0,
+    "negative_type_correct": 0,
+    "assumes_false_claim": 0,
+    "hints_premise": 0,
+    "doctor_question": 0,
+    "answer_correct": 0
+  },
+  "passed": {
+    "hard": 12,
+    "soft": 12
+  }
+}

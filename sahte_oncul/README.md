@@ -103,12 +103,11 @@ helpers/
 few_shot/
   wrong_rec.json             few-shot examples for generator 1 (draft, under review)
   drug_context.json          few-shot examples for generator 2 (draft, under review)
-samples/
-  kubkt_text_sample.json     60-document sample of the KÜB/KT input, to try drug_context
 .tmuxinator.yml              full wrong_rec run in tmux
 drug_context.tmuxinator.yml  full drug_context run in tmux
-data/                        not in git
-  raw/                       inputs: all_recommendations.json, kubkt_text.json
+data/
+  raw/                       inputs: all_recommendations.json, kubkt_text.json (not in git: too large),
+                             kubkt_text_sample.json (60-document sample of kubkt_text.json)
   intermediate/              caches: translations, KÜB drugs, use cases
   final/                     the outputs: wrong_rec.jsonl, drug_context.jsonl
   stats/                     wrong_rec_stats.json, drug_context_stats.json
@@ -116,7 +115,8 @@ logs/                        one log per run: <generator>_<timestamp>_<step>.log
 .env                         LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (not in git; see .env.example)
 ```
 
-`data/` and `logs/` are git-ignored. **`data/` holds guideline and KÜB text and must never be published.**
+Everything in `data/` is in git except `data/raw/kubkt_text.json`, which is too large to push.
+`logs/`, `.env` and `.venv/` are git-ignored.
 
 ## Setup
 
@@ -125,26 +125,23 @@ Run all commands from this directory (`sahte_oncul/`).
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 cp .env.example .env        # then fill in LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
-mkdir -p data/raw && cp <path>/all_recommendations.json <path>/kubkt_text.json data/raw/
+cp <path>/kubkt_text.json data/raw/   # the full TİTCK crawl; or use the sample, see below
 ```
 
 Any OpenAI-compatible endpoint works.
 
 ### Sample data
 
-The full inputs are not in git. `kubkt_text.json` is too large to push (about 850 MB,
-29,315 documents), and the ESC recommendations must not be published.
-
-To try `drug_context.py` without the full crawl, use the sample of the TİTCK documents:
+`data/raw/kubkt_text.json` is too large to push (about 850 MB, 29,315 documents), so git has
+a sample instead. To try `drug_context.py` without the full crawl:
 
 ```bash
-mkdir -p data/raw && cp samples/kubkt_text_sample.json data/raw/kubkt_text.json
+cp data/raw/kubkt_text_sample.json data/raw/kubkt_text.json
 ```
 
-`samples/kubkt_text_sample.json` has 60 documents (40 KÜB, 20 KT), drawn with a fixed seed.
+`kubkt_text_sample.json` has 60 documents (40 KÜB, 20 KT), drawn with a fixed seed.
 It includes a few generics that share an active ingredient, so every `prep` rule gets
-exercised. On it, `prep` keeps 33 drugs. There is no sample of the ESC data, so
-`wrong_rec.py` needs the real `all_recommendations.json`.
+exercised. On it, `prep` keeps 33 drugs. All other inputs and outputs are in git as they are.
 
 ## Run
 

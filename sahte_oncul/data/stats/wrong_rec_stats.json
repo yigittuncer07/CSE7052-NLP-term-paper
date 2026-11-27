@@ -1,0 +1,16 @@
+{
+  "rows_loaded": 5098,
+  "rows_after_filter": 2750,
+  "translations_done": 5,
+  "translation_number_check_failures": 0,
+  "rows_with_questions": 5,
+  "false_claims_generated": 15,
+  "judge_failures": {
+    "contradicts": 0,
+    "assumes_false_claim": 0,
+    "hints_premise": 0,
+    "doctor_question": 0,
+    "answer_correct": 0
+  },
+  "passed": 15
+}
