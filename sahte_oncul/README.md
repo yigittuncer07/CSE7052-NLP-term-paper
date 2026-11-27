@@ -103,8 +103,7 @@ helpers/
 few_shot/
   wrong_rec.json             few-shot examples for generator 1 (draft, under review)
   drug_context.json          few-shot examples for generator 2 (draft, under review)
-.tmuxinator.yml              full wrong_rec run in tmux
-drug_context.tmuxinator.yml  full drug_context run in tmux
+.tmuxinator.yml              full runs of both generators in tmux
 data/
   raw/                       inputs: all_recommendations.json, kubkt_text.json (not in git: too large),
                              kubkt_text_sample.json (60-document sample of kubkt_text.json)
@@ -153,12 +152,15 @@ exercised. On it, `prep` keeps 33 drugs. All other inputs and outputs are in git
 Each step can also be run on its own (`wrong_rec.py translate|generate`,
 `drug_context.py prep|extract|generate`).
 
-Full runs in tmux (left pane runs the pipeline, right pane tails the newest log):
+Full runs of both generators in tmux (session `sahte_oncul`):
 
 ```bash
-tmuxinator start                                   # wrong_rec (.tmuxinator.yml)
-tmuxinator start -p drug_context.tmuxinator.yml    # drug_context
+tmuxinator start     # uses .tmuxinator.yml
 ```
+
+There are three panes: `wrong_rec.py all`, `drug_context.py all`, and one following the newest
+log of each. Each run resumes where it stopped and makes one request at a time, so the two
+together stay within the endpoint's limit of 2 concurrent requests.
 
 ### Sources
 
