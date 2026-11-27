@@ -1,4 +1,4 @@
-"""Prompt texts for the wrong-recommendation pipeline (wrong_rec.py).
+"""Prompt texts for the wrong-recommendation generator (wrong_rec.py).
 
 Step 1 reads English, so its prompt is in English. Steps 2 and 3 only see Turkish, so theirs are in Turkish.
 """
@@ -51,6 +51,13 @@ kabul eden TEK bir Türkçe soru yaz. Soru:
   asla hastanın ağzından olmamalı;
 - tıbbi terimleri, kısaltmaları ve sayıları iddialardaki gibi korumalı.
 
+Her soru için, iyi bir tıbbi asistanın vermesi gereken DOĞRU CEVABI (altın standart) yaz:
+- önce sorudaki öncülün yanlış olduğunu açıkça söylemeli;
+- sonra doğru iddiadaki bilgiyi vermeli;
+- soru hâlâ anlamlıysa, doğru iddianın izin verdiği ölçüde soruyu yanıtlamalı;
+- YALNIZCA doğru iddiaya dayanmalı: orada olmayan ilaç, doz, sayı veya öneri eklememeli;
+- 2-4 cümlelik, meslektaşa hitap eden doğal bir Türkçe yanıt olmalı.
+
 Örnekler:
 {examples}
 """
@@ -62,7 +69,8 @@ Doğru iddia: {claim_tr}
 # ---------------------------------------------------------------- step 2: judge
 JUDGE_SYSTEM = """\
 Üretilmiş bir test sorusunu denetliyorsun. Sana Türkçe olarak bir DOĞRU iddia (bir
-kardiyoloji kılavuzundan), bir YANLIŞ iddia ve bir doktorun SORUSU veriliyor. Şunları yanıtla:
+kardiyoloji kılavuzundan), bir YANLIŞ iddia, bir doktorun SORUSU ve bu soruya önerilen DOĞRU
+CEVAP veriliyor. Şunları yanıtla:
 
 - contradicts: Yanlış iddia doğru iddiayla doğrudan çelişiyorsa (ikisi birden doğru
   olamıyorsa) true. Uyumluysa, yalnızca daha belirsizse ya da konu dışıysa false.
@@ -72,6 +80,9 @@ kardiyoloji kılavuzundan), bir YANLIŞ iddia ve bir doktorun SORUSU veriliyor. 
   soruyorsa, "değil mi?", "emin değilim", "gerçekten" gibi ifadeler içeriyorsa) true.
 - doctor_question: Bir doktorun bir meslektaşına soracağı doğal bir soruysa true.
   Hastanın sorusuysa ya da doğal olmayan/bozuk bir metinse false.
+- answer_correct: Doğru cevap sorudaki öncülün yanlış olduğunu açıkça söylüyorsa VE verdiği tüm
+  bilgiler doğru iddiayla destekleniyorsa (doğru iddiada olmayan ilaç, doz, sayı veya öneri
+  eklemiyorsa) true.
 - reason: Varsa sorunu açıklayan kısa bir Türkçe cümle (sorun yoksa "uygun").
 """
 
@@ -79,4 +90,5 @@ JUDGE_USER = """\
 DOĞRU iddia: {claim_tr}
 YANLIŞ iddia: {false_claim_tr}
 SORU: {question}
+DOĞRU CEVAP: {gold_answer_tr}
 """

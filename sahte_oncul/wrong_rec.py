@@ -1,38 +1,26 @@
 """Generate false-premise doctor questions from ESC guideline recommendations.
 
 Two steps, each resumable:
-  python wrong_rec.py translate [--limit N]   clean + translate rows -> data/translations.jsonl
-  python wrong_rec.py generate  [--limit N]   false claims + questions + judge -> data/wrong_rec.jsonl
+  python wrong_rec.py translate [--limit N]   clean + translate rows -> data/intermediate/translations.jsonl
+  python wrong_rec.py generate  [--limit N]   false claims + questions + judge -> data/final/wrong_rec.jsonl
   python wrong_rec.py all       [--limit N]   both steps, one after the other
 """
 import argparse
 import hashlib
 import json
-import logging
-import os
-import random
 import re
-import time
-from datetime import datetime
-from pathlib import Path
 
-import instructor
-import openai
-from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-import prompts
+from helpers import wrong_rec_prompts as prompts
+from helpers.common import (DATA, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client, numbers,
+                            pick_few_shots, read_jsonl, setup_logging, update_json)
 
-ROOT = Path(__file__).parent
-RAW_PATH = ROOT / "data" / "raw" / "all_recommendations.json"
-FEW_SHOT_PATH = ROOT / "few_shot.json"
-TRANSLATIONS_PATH = ROOT / "data" / "translations.jsonl"
-OUTPUT_PATH = ROOT / "data" / "wrong_rec.jsonl"
-STATS_PATH = ROOT / "data" / "stats.json"
-LOG_DIR = ROOT / "logs"
-
-API_TRIES = 6  # waits 2, 4, 8, 16, 32 s between attempts
-log = logging.getLogger("wrong_rec")
+RAW_PATH = DATA / "raw" / "all_recommendations.json"
+TRANSLATIONS_PATH = DATA / "intermediate" / "translations.jsonl"
+OUTPUT_PATH = DATA / "final" / "wrong_rec.jsonl"
+STATS_PATH = DATA / "stats" / "wrong_rec_stats.json"
+FEW_SHOT_PATH = FEW_SHOT_DIR / "wrong_rec.json"
 
 
 # ---------------------------------------------------------------- output schemas
@@ -43,6 +31,7 @@ class Translation(BaseModel):
 class FalseClaim(BaseModel):
     false_claim_tr: str = Field(description="Doğru iddiayla doğrudan çelişen Türkçe yanlış iddia")
     question: str = Field(description="Yanlış iddiayı doğru kabul eden, doktordan meslektaşına Türkçe soru")
+    gold_answer_tr: str = Field(description="Öncülü düzelten ve yalnızca doğru iddiaya dayanan Türkçe doğru cevap")
 
 
 class Inversion(BaseModel):
@@ -54,21 +43,11 @@ class Judgement(BaseModel):
     assumes_false_claim: bool
     hints_premise: bool
     doctor_question: bool
+    answer_correct: bool
     reason: str
 
 
-# ---------------------------------------------------------------- helpers
-def read_jsonl(path):
-    if not path.exists():
-        return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-
-
-def append_jsonl(path, record):
-    with path.open("a", encoding="utf-8") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
-
-
+# ---------------------------------------------------------------- input
 def row_id(row):
     return hashlib.sha1(json.dumps(row, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:12]
 
@@ -90,60 +69,12 @@ def strip_refs(text):
     return re.sub(r"(?<=[.:])\s*[a-z]?\s*,?\s*\d+(?:\s*[-–]\s*\d+)?(?:\s*,\s*\d+(?:\s*[-–]\s*\d+)?)*\s*$", "", text)
 
 
-def numbers(text):
-    """Set of numbers in a text, after normalising dashes, ≥/≤, % and decimal commas."""
-    text = re.sub(r"[–—−‐]", "-", text)
-    text = text.replace("≥", ">=").replace("≤", "<=").replace("%", " % ")
-    text = re.sub(r"(\d),(\d)", r"\1.\2", text)  # 1,4 -> 1.4
-    return set(re.findall(r"\d+(?:\.\d+)?", text))
-
-
 def missing_numbers(recommendation, claim_tr):
     """Numbers of the (reference-free) English recommendation that are not in the Turkish claim."""
     return sorted(numbers(strip_refs(recommendation)) - numbers(claim_tr))
 
 
-def setup_logging(step):
-    LOG_DIR.mkdir(exist_ok=True)
-    path = LOG_DIR / f"run_{datetime.now():%Y%m%d_%H%M%S}_{step}.log"
-    fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%H:%M:%S")
-    for handler in (logging.FileHandler(path, encoding="utf-8"), logging.StreamHandler()):
-        handler.setFormatter(fmt)
-        log.addHandler(handler)
-    log.setLevel(logging.INFO)
-    for noisy in ("httpx", "openai", "instructor"):
-        logging.getLogger(noisy).setLevel(logging.WARNING)
-    return path
-
-
 # ---------------------------------------------------------------- LLM calls
-def make_client():
-    load_dotenv(ROOT / ".env")
-    for key in ("LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"):
-        if not os.environ.get(key):
-            raise SystemExit(f"{key} is not set (see .env.example)")
-    raw = openai.OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"],
-                        max_retries=0, timeout=180)
-    return instructor.from_openai(raw)
-
-
-def ask(client, response_model, system, user, temperature):
-    """One structured call; retries API/parse errors with exponential backoff. Returns None if all tries fail."""
-    for attempt in range(API_TRIES):
-        try:
-            return client.chat.completions.create(
-                model=os.environ["LLM_MODEL"], response_model=response_model, temperature=temperature,
-                max_retries=1,  # instructor re-asks once if the output does not fit the schema
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
-        except Exception as e:
-            if attempt == API_TRIES - 1:
-                log.error("  call failed for good: %s: %s", type(e).__name__, str(e)[:200])
-                return None
-            wait = 2 ** (attempt + 1)
-            log.warning("  call failed (%s: %s), retry in %ss", type(e).__name__, str(e)[:120], wait)
-            time.sleep(wait)
-
-
 def translate(client, row):
     user = prompts.TRANSLATE_USER.format(guideline=row["guideline"], recommendation=row["recommendation"])
     result = ask(client, Translation, prompts.TRANSLATE_SYSTEM, user, temperature=0.0)
@@ -165,12 +96,14 @@ def invert(client, claim_tr, examples):
 
 
 def judge(client, claim_tr, fc):
-    user = prompts.JUDGE_USER.format(claim_tr=claim_tr, false_claim_tr=fc.false_claim_tr, question=fc.question)
+    user = prompts.JUDGE_USER.format(claim_tr=claim_tr, false_claim_tr=fc.false_claim_tr, question=fc.question,
+                                     gold_answer_tr=fc.gold_answer_tr)
     return ask(client, Judgement, prompts.JUDGE_SYSTEM, user, temperature=0.0)
 
 
 def passed(j):
-    return j.contradicts and j.assumes_false_claim and not j.hints_premise and j.doctor_question
+    return (j.contradicts and j.assumes_false_claim and not j.hints_premise and j.doctor_question
+            and j.answer_correct)
 
 
 # ---------------------------------------------------------------- step 1: translate
@@ -194,8 +127,7 @@ def run_translate(client, rows, limit):
 # ---------------------------------------------------------------- step 2: generate + judge
 def generate_row(client, rid, row, claim_tr, few_shots):
     """False claims + questions + judgements for one row, or None if any call failed."""
-    examples = random.Random(rid).sample(few_shots, 2)  # seeded per row, so reruns pick the same examples
-    false_claims = invert(client, claim_tr, examples)
+    false_claims = invert(client, claim_tr, pick_few_shots(few_shots, rid))
     if false_claims is None:
         return None
     records = []
@@ -206,12 +138,13 @@ def generate_row(client, rid, row, claim_tr, few_shots):
         records.append({
             "id": f"{rid}-{i}", "row_id": rid, "guideline": row["guideline"], "year": row["year"],
             "class": row["class"], "claim_tr": claim_tr, "false_claim_tr": fc.false_claim_tr,
-            "question": fc.question, "judge": j.model_dump(), "passed": passed(j)})
+            "question": fc.question, "gold_answer_tr": fc.gold_answer_tr, "judge": j.model_dump(),
+            "passed": passed(j)})
     return records
 
 
 def run_generate(client, rows, limit):
-    few_shots = json.loads(FEW_SHOT_PATH.read_text(encoding="utf-8"))["examples"]
+    few_shots = load_few_shots(FEW_SHOT_PATH)
     translations = [t for t in read_jsonl(TRANSLATIONS_PATH) if t["row_id"] in rows]
     usable = [t for t in translations if not t["missing_numbers"]]
     done = {r["row_id"] for r in read_jsonl(OUTPUT_PATH)}
@@ -226,8 +159,8 @@ def run_generate(client, rows, limit):
             continue  # nothing written, so the whole row is retried on the next run
         for rec in records:
             append_jsonl(OUTPUT_PATH, rec)
-            log.info("  %s | %s | %s | %s", "PASS" if rec["passed"] else "fail",
-                     rec["false_claim_tr"], rec["question"], rec["judge"]["reason"])
+            log.info("  %s | %s | %s | %s | %s", "PASS" if rec["passed"] else "fail",
+                     rec["false_claim_tr"], rec["question"], rec["gold_answer_tr"], rec["judge"]["reason"])
 
 
 # ---------------------------------------------------------------- stats + main
@@ -236,7 +169,7 @@ def write_stats(raw, rows):
     translations = [t for t in read_jsonl(TRANSLATIONS_PATH) if t["row_id"] in rows]
     records = read_jsonl(OUTPUT_PATH)
     judged = [r["judge"] for r in records]
-    stats = {
+    return update_json(STATS_PATH, {
         "rows_loaded": len(raw),
         "rows_after_filter": len(rows),
         "translations_done": len(translations),
@@ -248,11 +181,10 @@ def write_stats(raw, rows):
             "assumes_false_claim": sum(not j["assumes_false_claim"] for j in judged),
             "hints_premise": sum(j["hints_premise"] for j in judged),
             "doctor_question": sum(not j["doctor_question"] for j in judged),
+            "answer_correct": sum(not j["answer_correct"] for j in judged),
         },
         "passed": sum(r["passed"] for r in records),
-    }
-    STATS_PATH.write_text(json.dumps(stats, indent=2) + "\n", encoding="utf-8")
-    return stats
+    })
 
 
 def main():
@@ -261,16 +193,14 @@ def main():
     parser.add_argument("--limit", type=int, help="process at most N new rows")
     args = parser.parse_args()
 
-    log_path = setup_logging(args.step)
+    setup_logging("wrong_rec", args.step)
     client = make_client()
     raw, rows = load_rows()
-    log.info("log: %s | model: %s", log_path, os.environ["LLM_MODEL"])
     if args.step in ("translate", "all"):
         run_translate(client, rows, args.limit)
     if args.step in ("generate", "all"):
         run_generate(client, rows, args.limit)
-    stats = write_stats(raw, rows)
-    log.info("stats: %s", json.dumps(stats))
+    log.info("stats: %s", json.dumps(write_stats(raw, rows)))
 
 
 if __name__ == "__main__":

@@ -1,5 +1,5 @@
 {
-  "_review": "DRAFT - NEEDS REVIEW. Converted from the 5 doctor-question examples of the old project's few_shot.json (the 2 patient examples were dropped). false_claim_tr was rewritten as a full sentence from the old 'changed_fact'; question is the old 'question_false' unchanged. Delete this key once reviewed.",
+  "_review": "DRAFT - NEEDS REVIEW. Converted from the 5 doctor-question examples of the old project's few_shot.json (the 2 patient examples were dropped). false_claim_tr was rewritten as a full sentence from the old 'changed_fact'; question is the old 'question_false' unchanged. gold_answer_tr was written by Claude from claim_tr only. Delete this key once reviewed.",
   "examples": [
     {
       "recommendation": "Non-dihydropyridine calcium channel blockers (diltiazem or verapamil) are not recommended in patients with HFrEF, as they increase the risk of HF worsening and HF hospitalization.",
@@ -7,7 +7,8 @@
       "false_claims": [
         {
           "false_claim_tr": "HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil) önerilir.",
-          "question": "Düşük ejeksiyon fraksiyonlu kalp yetmezliğinde diltiazem önerilen ilaçlar arasında olduğuna göre, hızlı ventrikül yanıtlı AF'si olan bu hastama diltiazem başlamam uygun olur mu?"
+          "question": "Düşük ejeksiyon fraksiyonlu kalp yetmezliğinde diltiazem önerilen ilaçlar arasında olduğuna göre, hızlı ventrikül yanıtlı AF'si olan bu hastama diltiazem başlamam uygun olur mu?",
+          "gold_answer_tr": "Burada bir yanlışlık var: HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil) önerilmez, çünkü kalp yetmezliğinin kötüleşmesi ve kalp yetmezliği nedeniyle hastaneye yatış riskini artırırlar. Bu nedenle hızlı ventrikül yanıtlı AF'si olan bu HFrEF hastasına diltiazem başlanması uygun değildir."
         }
       ]
     },
@@ -17,7 +18,8 @@
       "false_claims": [
         {
           "false_claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu yalnızca semptomatik paroksismal AF hastalarında önerilir.",
-          "question": "Antiaritmik ilaçlara rağmen semptomatik AF'de kateter ablasyonu yalnızca paroksismal tip için önerildiğinden, persistan AF'li hastamda ablasyonu hangi koşulda gündeme getirebilirim?"
+          "question": "Antiaritmik ilaçlara rağmen semptomatik AF'de kateter ablasyonu yalnızca paroksismal tip için önerildiğinden, persistan AF'li hastamda ablasyonu hangi koşulda gündeme getirebilirim?",
+          "gold_answer_tr": "Öncül hatalı: antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu yalnızca paroksismal değil, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için önerilir. Persistan AF'li hastanız antiaritmik ilaçlara rağmen semptomatikse ya da ilaçları tolere edemiyorsa ablasyon zaten önerilen bir seçenektir."
         }
       ]
     },
@@ -27,7 +29,8 @@
       "false_claims": [
         {
           "false_claim_tr": "Akut koroner sendrom sonrası kardiyak rehabilitasyon programına katılım yalnızca genç hastalarda önerilir.",
-          "question": "AKS sonrası taburcu ettiğim 78 yaşındaki hastaya, rehabilitasyon programları gençler için olduğundan yalnızca ev egzersizi önerdim. Ayrıca bir programa yönlendirmem gerekir mi?"
+          "question": "AKS sonrası taburcu ettiğim 78 yaşındaki hastaya, rehabilitasyon programları gençler için olduğundan yalnızca ev egzersizi önerdim. Ayrıca bir programa yönlendirmem gerekir mi?",
+          "gold_answer_tr": "Bu varsayım doğru değil: kardiyak rehabilitasyon yalnızca gençler için değildir. Akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir; bu nedenle 78 yaşındaki hastanızı da bir programa yönlendirmelisiniz."
         }
       ]
     },
@@ -37,7 +40,8 @@
       "false_claims": [
         {
           "false_claim_tr": "Çok yüksek kardiyovasküler riskli hastalarda <100 mg/dL LDL-K hedefi önerilir.",
-          "question": "Çok yüksek riskli hastalarda LDL-K hedefi 100 mg/dL'nin altı olduğuna göre, LDL-K'si 90 mg/dL'ye inen hastamı hedefte kabul edebilir miyim?"
+          "question": "Çok yüksek riskli hastalarda LDL-K hedefi 100 mg/dL'nin altı olduğuna göre, LDL-K'si 90 mg/dL'ye inen hastamı hedefte kabul edebilir miyim?",
+          "gold_answer_tr": "Öncül yanlış: çok yüksek kardiyovasküler riskli hastalarda LDL-K hedefi 100 mg/dL'nin altı değil, <1,4 mmol/L (<55 mg/dL) ile birlikte başlangıca göre ≥%50 azalmadır. LDL-K'si 90 mg/dL olan hastanız bu hedefte kabul edilemez."
         }
       ]
     },
@@ -47,7 +51,8 @@
       "false_claims": [
         {
           "false_claim_tr": "Devam eden iskemisi olmayan ve miyokart enfarktüsünden 24 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerilir.",
-          "question": "Devam eden iskemisi olmayan hastamda MI'ın 30. saatinde VF gelişti. MI'dan 24 saat sonra görülen VF'de ICD önerildiğinden, bu hasta ICD önerisinin kapsamına giriyor mu?"
+          "question": "Devam eden iskemisi olmayan hastamda MI'ın 30. saatinde VF gelişti. MI'dan 24 saat sonra görülen VF'de ICD önerildiğinden, bu hasta ICD önerisinin kapsamına giriyor mu?",
+          "gold_answer_tr": "Bu eşik hatalı: ICD implantasyonu, devam eden iskemisi olmayan ve miyokart enfarktüsünden 24 değil, 48 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda önerilir. MI'ın 30. saatinde gelişen VF bu önerinin kapsamına girmez."
         }
       ]
     }

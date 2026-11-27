@@ -1,0 +1,6 @@
+# data/ holds guideline and KÜB text, which must never be published
+data/
+logs/
+.env
+.venv/
+__pycache__/

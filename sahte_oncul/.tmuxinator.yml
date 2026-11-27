@@ -1,11 +1,11 @@
-# Launch from the repo root:  tmuxinator start
+# Launch from sahte_oncul/:  tmuxinator start
 # Left pane: translate, then generate, over all filtered rows (resumes where it stopped).
 # Right pane: follows the newest log.
 name: wrong_rec
-root: ~/projects/CSE7052-NLP-term-paper
+root: ~/projects/CSE7052-NLP-term-paper/sahte_oncul
 windows:
   - run:
       layout: even-horizontal
       panes:
         - set -a && . ./.env && set +a && .venv/bin/python -u wrong_rec.py all
-        - sleep 5 && tail -F "$(ls -t logs/run_*.log | head -1)"
+        - sleep 5 && tail -F "$(ls -t logs/wrong_rec_*.log | head -1)"
