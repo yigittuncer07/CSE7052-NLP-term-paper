@@ -1,9 +1,10 @@
 """Progress report for both generators: which step each is on, how much is left, and an ETA.
 
   python report.py              print the report once
-  python report.py --watch 60   reprint it every 60 seconds (the tmuxinator session does this)
+  python report.py --watch 60   reprint it every 60 seconds (the tmuxinator session does this);
+                                also appends it to reports.md at start and every 30 minutes
 
-Read-only: it counts what is in the data files and times the steps from the logs. No model calls.
+Apart from reports.md it is read-only: it counts what is in the data files and times the steps from the logs. No model calls.
 Done/total come from the data files, so they stay right across crashes and restarts.
 The ETA uses the average time per item over the recent items of each step in the logs.
 """
@@ -16,11 +17,12 @@ from pathlib import Path
 
 import drug_context as dc
 import wrong_rec as wr
-from helpers.common import LOG_DIR
+from helpers.common import LOG_DIR, ROOT
 
 RECENT_ITEMS = 50        # ETA = average of the last N item times of a step
 MAX_ITEM_SECONDS = 1800  # a longer gap between two items is a stop/crash, not work
 BAR_WIDTH = 30
+REPORTS_PATH = ROOT / "reports.md"
 
 LINE_RE = re.compile(r"^(\d\d):(\d\d):(\d\d) (\w+) (.*)$")
 PROGRESS_RE = re.compile(r"^\[(\d+)/(\d+)\] ?(.*)$")
@@ -241,15 +243,31 @@ def render():
     return "\n".join(out)
 
 
+def save(text):
+    """Append one report to reports.md as a timestamped section."""
+    new = not REPORTS_PATH.exists()
+    with REPORTS_PATH.open("a", encoding="utf-8") as f:
+        if new:
+            f.write("# sahte_oncul progress reports\n\nAppended by `report.py --watch` at start and every "
+                    "30 minutes, oldest first.\n")
+        f.write(f"\n## {datetime.now():%Y-%m-%d %H:%M}\n\n```\n{text}\n```\n")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--watch", type=int, metavar="SECONDS", help="reprint the report every SECONDS")
+    parser.add_argument("--save-every", type=int, default=1800, metavar="SECONDS",
+                        help="with --watch: append the report to reports.md this often (default 1800)")
     args = parser.parse_args()
     if not args.watch:
         print(render())
         return
+    last_save = None
     while True:
         text = render()
+        if last_save is None or time.monotonic() - last_save >= args.save_every:
+            save(text)
+            last_save = time.monotonic()
         print("\033[2J\033[H" + text + f"\n\n(refreshes every {args.watch}s, Ctrl-C to stop)", flush=True)
         time.sleep(args.watch)
 

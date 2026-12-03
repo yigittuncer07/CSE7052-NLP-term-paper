@@ -96,7 +96,8 @@ Sections longer than 6,000 characters are cut to that length in prompts.
 ```
 wrong_rec.py                 generator 1 (entry script)
 drug_context.py              generator 2 (entry script)
-report.py                    progress report: step, done/total, ETA (read-only)
+report.py                    progress report: step, done/total, ETA; appends to reports.md
+reports.md                   progress history, one report per 30 min (written by report.py --watch)
 helpers/
   common.py                  shared: client + retries, logging, JSONL helpers, few-shots, number normalisation
   wrong_rec_prompts.py       prompts for generator 1
@@ -169,6 +170,9 @@ together stay within the endpoint's limit of 2 concurrent requests.
 .venv/bin/python report.py              # once
 .venv/bin/python report.py --watch 60   # every 60 s (the fourth tmux pane)
 ```
+
+With `--watch`, the report is also appended to `reports.md` when it starts and every 30 minutes
+after that (`--save-every SECONDS` changes this), so you can look back at progress over time.
 
 For each generator it shows:
 - whether it is running and which item it is on
