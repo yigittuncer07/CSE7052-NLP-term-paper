@@ -96,6 +96,7 @@ Sections longer than 6,000 characters are cut to that length in prompts.
 ```
 wrong_rec.py                 generator 1 (entry script)
 drug_context.py              generator 2 (entry script)
+report.py                    progress report: step, done/total, ETA (read-only)
 helpers/
   common.py                  shared: client + retries, logging, JSONL helpers, few-shots, number normalisation
   wrong_rec_prompts.py       prompts for generator 1
@@ -158,9 +159,28 @@ Full runs of both generators in tmux (session `sahte_oncul`):
 tmuxinator start     # uses .tmuxinator.yml
 ```
 
-There are three panes: `wrong_rec.py all`, `drug_context.py all`, and one following the newest
-log of each. Each run resumes where it stopped and makes one request at a time, so the two
+There are four panes: `wrong_rec.py all`, `drug_context.py all`, one following the newest
+log of each, and a progress report refreshed every minute. Each run resumes where it stopped and makes one request at a time, so the two
 together stay within the endpoint's limit of 2 concurrent requests.
+
+### Progress report
+
+```bash
+.venv/bin/python report.py              # once
+.venv/bin/python report.py --watch 60   # every 60 s (the fourth tmux pane)
+```
+
+For each generator it shows:
+- whether it is running and which item it is on
+- done/total for every step
+- the time left, per step and overall, with a finish time
+- the judge pass rate
+- calls that failed for good, which get retried on the next run
+
+Done/total come from the data files, so they stay right after a crash. The `generate` total is
+projected from the pass rate so far while the earlier step is still running. Time per item is the
+average of the last 50 items of each step in the logs. The report also warns about a cut-off
+JSONL line left by a crash, which would stop a generator from starting.
 
 ### Sources
 
