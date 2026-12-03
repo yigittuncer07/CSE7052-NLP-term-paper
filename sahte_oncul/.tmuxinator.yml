@@ -1,11 +1,5 @@
-# Launch from sahte_oncul/:  tmuxinator start
-# Pane 1: wrong_rec (translate, then generate) over all filtered rows.
-# Pane 2: drug_context (prep, extract, then generate) over all drugs.
-# Pane 3: follows the newest log of each generator.
-# Both runs resume where they stopped. Each makes one request at a time, which keeps
-# the two together within the endpoint's limit of 2 concurrent requests.
 name: sahte_oncul
-root: ~/projects/CSE7052-NLP-term-paper/sahte_oncul
+root: ~/CSE7052-NLP-term-paper/sahte_oncul
 windows:
   - run:
       layout: tiled
