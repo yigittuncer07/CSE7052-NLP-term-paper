@@ -2,6 +2,7 @@
 # Pane 1: wrong_rec (translate, then generate) over all filtered rows.
 # Pane 2: drug_context (prep, extract, then generate) over all drugs.
 # Pane 3: follows the newest log of each generator.
+# Pane 4: progress report (step, done/total, ETA), refreshed every 60 s.
 # Both runs resume where they stopped. Each makes one request at a time, which keeps
 # the two together within the endpoint's limit of 2 concurrent requests.
 name: sahte_oncul
@@ -13,3 +14,4 @@ windows:
         - set -a && . ./.env && set +a && .venv/bin/python -u wrong_rec.py all
         - set -a && . ./.env && set +a && .venv/bin/python -u drug_context.py all
         - sleep 5 && tail -F "$(ls -t logs/wrong_rec_*.log | head -1)" "$(ls -t logs/drug_context_*.log | head -1)"
+        - sleep 3 && .venv/bin/python report.py --watch 60
