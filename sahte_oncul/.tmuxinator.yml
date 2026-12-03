@@ -6,7 +6,7 @@
 # Both runs resume where they stopped. Each makes one request at a time, which keeps
 # the two together within the endpoint's limit of 2 concurrent requests.
 name: sahte_oncul
-root: ~/projects/CSE7052-NLP-term-paper/sahte_oncul
+root: ~/CSE7052-NLP-term-paper/sahte_oncul
 windows:
   - run:
       layout: tiled
