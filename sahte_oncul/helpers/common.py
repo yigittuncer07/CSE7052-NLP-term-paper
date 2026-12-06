@@ -1,10 +1,9 @@
-"""Shared helpers for the generators: files, logging, LLM client with retries, few-shots, number check."""
+"""Shared helpers for the generators: files, logging, LLM client, few-shots, number check."""
 import json
 import logging
 import os
 import random
 import re
-import time
 from datetime import datetime
 from pathlib import Path
 
@@ -17,7 +16,6 @@ DATA = ROOT / "data"
 FEW_SHOT_DIR = ROOT / "few_shot"
 LOG_DIR = ROOT / "logs"
 
-API_TRIES = 6  # waits 2, 4, 8, 16, 32 s between attempts
 log = logging.getLogger("pipeline")
 
 
@@ -85,23 +83,19 @@ def make_client():
         if not os.environ.get(key):
             raise SystemExit(f"{key} is not set (see .env.example)")
     raw = openai.OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"],
-                        max_retries=0, timeout=180)
+                        max_retries=0, timeout=1800)  # reasoning model: long thinking, don't cut it off
     log.info("model: %s", os.environ["LLM_MODEL"])
     return instructor.from_openai(raw)
 
 
 def ask(client, response_model, system, user, temperature):
-    """One structured call; retries API/parse errors with exponential backoff. Returns None if all tries fail."""
-    for attempt in range(API_TRIES):
-        try:
-            return client.chat.completions.create(
-                model=os.environ["LLM_MODEL"], response_model=response_model, temperature=temperature,
-                max_retries=1,  # instructor re-asks once if the output does not fit the schema
-                messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
-        except Exception as e:
-            if attempt == API_TRIES - 1:
-                log.error("  call failed for good: %s: %s", type(e).__name__, str(e)[:200])
-                return None
-            wait = 2 ** (attempt + 1)
-            log.warning("  call failed (%s: %s), retry in %ss", type(e).__name__, str(e)[:120], wait)
-            time.sleep(wait)
+    """One structured call, tried once. Returns None if it fails; the caller writes nothing, so the item
+    is tried again on the next run."""
+    try:
+        return client.chat.completions.create(
+            model=os.environ["LLM_MODEL"], response_model=response_model, temperature=temperature,
+            max_retries=1,  # one attempt in total: instructor does not re-ask on a schema error
+            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
+    except Exception as e:
+        log.error("  call failed for good: %s: %s", type(e).__name__, str(e)[:200])
+        return None

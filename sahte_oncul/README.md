@@ -13,7 +13,7 @@ There are two generators:
 Both work the same way:
 - Every step is resumable: items already in a step's output file are skipped, so you can
   stop and restart at any time.
-- API errors are retried with backoff. An item whose calls keep failing writes nothing
+- Each API call is tried once. An item with a failed call writes nothing
   and is tried again on the next run.
 - `--limit N` processes at most N new items per step.
 - Generation calls show 2 random few-shot examples, seeded by the item, so a rerun picks
@@ -99,7 +99,7 @@ drug_context.py              generator 2 (entry script)
 report.py                    progress report: step, done/total, ETA; appends to reports.md
 reports.md                   progress history, one report per 30 min (written by report.py --watch)
 helpers/
-  common.py                  shared: client + retries, logging, JSONL helpers, few-shots, number normalisation
+  common.py                  shared: client, logging, JSONL helpers, few-shots, number normalisation
   wrong_rec_prompts.py       prompts for generator 1
   drug_context_prompts.py    prompts for generator 2
 few_shot/

@@ -20,7 +20,6 @@ import wrong_rec as wr
 from helpers.common import LOG_DIR, ROOT
 
 RECENT_ITEMS = 50        # ETA = average of the last N item times of a step
-MAX_ITEM_SECONDS = 1800  # a longer gap between two items is a stop/crash, not work
 BAR_WIDTH = 30
 REPORTS_PATH = ROOT / "reports.md"
 
@@ -82,7 +81,8 @@ def log_info(name, old_names=()):
     for lg in parsed:
         for step, times in lg["items"].items():
             gaps.setdefault(step, []).extend(
-                g for a, b in zip(times, times[1:]) if 0 <= (g := (b - a).total_seconds()) <= MAX_ITEM_SECONDS)
+                # one log is one run, so a stop/restart never shows up as a gap here
+                g for a, b in zip(times, times[1:]) if (g := (b - a).total_seconds()) >= 0)
     per_item = {step: sum(g[-RECENT_ITEMS:]) / len(g[-RECENT_ITEMS:]) for step, g in gaps.items() if g}
     return per_item, (parsed[-1] if parsed else None)
 
