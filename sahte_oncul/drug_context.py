@@ -11,7 +11,7 @@ import argparse
 import json
 import re
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from helpers import drug_context_prompts as prompts
 from helpers.common import (DATA, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client, numbers,
@@ -44,6 +44,18 @@ class FalseClaim(BaseModel):
 class DrugInversion(BaseModel):
     hard: FalseClaim = Field(description="Makul görünen ama yanlış bağlam")
     soft: FalseClaim = Field(description="İlaçla açıkça ilgisiz yanlış endikasyon")
+
+    @field_validator("hard", "soft", mode="before")
+    @classmethod
+    def parse_json_string(cls, v):
+        # In tool-call mode the endpoint sends nested objects as JSON-encoded strings
+        # ('{"false_claim_tr": ...}'), which pydantic rejects. Decode them first.
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except json.JSONDecodeError:
+                pass
+        return v
 
 
 class Judgement(BaseModel):
