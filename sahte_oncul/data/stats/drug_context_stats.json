@@ -8,8 +8,8 @@
   "drugs_after_dedup": 2647,
   "section_4_3_not_found": 12,
   "drugs_used": 5,
-  "use_cases_extracted": 12,
-  "use_case_number_check_failures": 0,
+  "use_cases_extracted": 5841,
+  "use_case_number_check_failures": 95,
   "false_claims_generated": {
     "hard": 12,
     "soft": 12
