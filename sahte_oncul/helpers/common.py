@@ -7,15 +7,20 @@ import re
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
+from typing import Annotated
 
 import instructor
 import openai
 from dotenv import load_dotenv
+from pydantic import AfterValidator
 
 ROOT = Path(__file__).parent.parent
-DATA = ROOT / "data"
+RAW = ROOT / "data" / "raw"  # inputs, shared by every run
+# Where a run writes intermediate/, final/, stats/ and logs/. Set SAHTE_ONCUL_OUT (relative to sahte_oncul/) to keep a
+# run apart from earlier ones, e.g. SAHTE_ONCUL_OUT=data_v2. The default, data/, is the first run (its logs are in logs/).
+OUT = ROOT / os.environ.get("SAHTE_ONCUL_OUT", "data")
 FEW_SHOT_DIR = ROOT / "few_shot"
-LOG_DIR = ROOT / "logs"
+LOG_DIR = ROOT / "logs" if OUT == ROOT / "data" else OUT / "logs"
 
 # Requests in flight per generator. vLLM batches them, so throughput grows almost linearly at this size;
 # one request used ~3.5% of the KV cache, so 8 leaves plenty of room. Lower it with --workers for an
@@ -56,6 +61,31 @@ def pick_few_shots(examples, seed, k=2):
     return random.Random(seed).sample(examples, k)
 
 
+# ---------------------------------------------------------------- text fields of model output
+def _real_text(value):
+    """Reject empty or placeholder output: the model sometimes fills every field with '...'."""
+    value = value.strip()
+    if len(re.findall(r"[^\W\d_]{2,}", value)) < 2:  # "QFR önerilmez." is a real claim
+        raise ValueError("Boş ya da yer tutucu metin (ör. '...'). Gerçek, eksiksiz bir Türkçe metin yaz.")
+    return value
+
+
+def _no_ellipsis(value):
+    if re.search(r"\.\.\.|…", value):
+        raise ValueError("Metin '...' içeriyor. Üç nokta ya da yer tutucu kullanmadan eksiksiz metin yaz.")
+    return value
+
+
+# A field that fails these is sent back to the model once with the error (see ask), then the item is retried next run.
+Text = Annotated[str, AfterValidator(_real_text)]                              # at least 2 words
+Written = Annotated[str, AfterValidator(_real_text), AfterValidator(_no_ellipsis)]  # ... and no '...' left in it
+
+
+def model_name():
+    """The model that writes the records; stored in every record and in the stats."""
+    return os.environ.get("LLM_MODEL", "")
+
+
 # ---------------------------------------------------------------- number check
 def numbers(text):
     """Set of numbers in a text, after normalising dashes, ≥/≤, % and decimal commas."""
@@ -87,7 +117,7 @@ def run_parallel(items, work, workers, on_done):
 # ---------------------------------------------------------------- logging
 def setup_logging(name, step):
     """Log to the console and to logs/<name>_<timestamp>_<step>.log."""
-    LOG_DIR.mkdir(exist_ok=True)
+    LOG_DIR.mkdir(parents=True, exist_ok=True)
     path = LOG_DIR / f"{name}_{datetime.now():%Y%m%d_%H%M%S}_{step}.log"
     fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s", "%H:%M:%S")
     for handler in (logging.FileHandler(path, encoding="utf-8"), logging.StreamHandler()):
@@ -119,7 +149,7 @@ def ask(client, response_model, system, user, temperature):
     try:
         return client.chat.completions.create(
             model=os.environ["LLM_MODEL"], response_model=response_model, temperature=temperature,
-            max_retries=1,  # one attempt in total: instructor does not re-ask on a schema error
+            max_retries=1,  # one re-ask if the reply fails the schema or a validator; network errors are not retried
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
     except Exception as e:
         log.error("  call failed for good: %s: %s", type(e).__name__, str(e)[:200])

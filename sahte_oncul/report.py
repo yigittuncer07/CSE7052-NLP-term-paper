@@ -17,15 +17,15 @@ from pathlib import Path
 
 import drug_context as dc
 import wrong_rec as wr
-from helpers.common import LOG_DIR, ROOT
+from helpers.common import LOG_DIR, OUT, ROOT
 
 RECENT_ITEMS = 50        # ETA = average of the last N item times of a step
 BAR_WIDTH = 30
-REPORTS_PATH = ROOT / "reports.md"
+REPORTS_PATH = OUT / "reports.md"
 
 LINE_RE = re.compile(r"^(\d\d):(\d\d):(\d\d) (\w+) (.*)$")
 PROGRESS_RE = re.compile(r"^\[(\d+)/(\d+)\] ?(.*)$")
-STEP_RE = re.compile(r"^(translate|extract|generate): ")
+STEP_RE = re.compile(r"^(translate|extract|generate|control): ")
 LOG_NAME_RE = re.compile(r"^(?P<name>\w+?)_(?P<stamp>\d{8}_\d{6})_\w+\.log$")
 
 
@@ -147,29 +147,42 @@ def generator_header(name, script, last_log, steps):
     return lines
 
 
+def output_lines(records, controls):
+    lines = []
+    for label, rs, what in (("output", records, "false-premise"), ("controls", controls, "true-premise")):
+        passed = sum(r["passed"] for r in rs)
+        lines.append(f"  {label:<10}{len(rs)} {what} questions, {passed} passed the judge ({passed / len(rs):.0%})"
+                     if rs else f"  {label:<10}no {what} questions yet")
+    return lines
+
+
 def report_wrong_rec():
     raw, rows = wr.load_rows()
     translations, bad_t = read_jsonl(wr.TRANSLATIONS_PATH)
     records, bad_r = read_jsonl(wr.OUTPUT_PATH)
+    controls, bad_c = read_jsonl(wr.CONTROL_PATH)
     translations = [t for t in translations if t.get("row_id") in rows]
-    usable = {t["row_id"] for t in translations if not t["missing_numbers"]}
+    usable = {t["row_id"] for t in translations if wr.is_usable(t)}
     done_gen = {r["row_id"] for r in records if r.get("row_id") in usable}
+    done_ctl = {r["row_id"] for r in controls if r.get("row_id") in usable}
     per_item, last_log = log_info("wrong_rec", old_names=("run",))  # its logs were called run_* at first
 
     # rows still to translate will add to generate's total at the current number-check pass rate
     pass_rate = len(usable) / len(translations) if translations else 1.0
     gen_total = len(usable) + round((len(rows) - len(translations)) * pass_rate)
-    steps = [("translate", len(translations), len(rows)), ("generate", len(done_gen), gen_total)]
+    steps = [("translate", len(translations), len(rows)), ("generate", len(done_gen), gen_total),
+             ("control", len(done_ctl), gen_total)]
 
     lines = generator_header("wrong_rec.py", "wrong_rec.py", last_log, steps)
     lines.append(step_line("translate", len(translations), len(rows), per_item.get("translate"),
-                           f"{len(translations) - len(usable)} failed number check"))
+                           f"{len(translations) - len(usable)} unusable (number check / not self-contained)"))
     lines.append(step_line("generate", len(done_gen), gen_total, per_item.get("generate"),
                            "total projected" if len(translations) < len(rows) else ""))
-    passed = sum(r["passed"] for r in records)
-    lines.append(f"  output    {len(records)} questions, {passed} passed the judge"
-                 f" ({passed / len(records):.0%})" if records else "  output    no questions yet")
-    return lines, steps, per_item, last_log, {wr.TRANSLATIONS_PATH: bad_t, wr.OUTPUT_PATH: bad_r}
+    lines.append(step_line("control", len(done_ctl), gen_total, per_item.get("control"),
+                           "total projected" if len(translations) < len(rows) else ""))
+    lines += output_lines(records, controls)
+    return (lines, steps, per_item, last_log,
+            {wr.TRANSLATIONS_PATH: bad_t, wr.OUTPUT_PATH: bad_r, wr.CONTROL_PATH: bad_c})
 
 
 def report_drug_context():
@@ -177,6 +190,7 @@ def report_drug_context():
     drug_ids = {d["doc_id"] for d in drugs}
     usecases, bad_u = read_jsonl(dc.USECASES_PATH)
     records, bad_r = read_jsonl(dc.OUTPUT_PATH)
+    controls, bad_c = read_jsonl(dc.CONTROL_PATH)
     usecases = [u for u in usecases if u.get("doc_id") in drug_ids]
     usable = {u["doc_id"] for u in usecases if any(not c["missing_numbers"] for c in u["use_cases"])}
     done_gen = {r["doc_id"] for r in records if r.get("doc_id") in usable}
@@ -184,8 +198,12 @@ def report_drug_context():
 
     usable_rate = len(usable) / len(usecases) if usecases else 1.0
     gen_total = len(usable) + round((len(drugs) - len(usecases)) * usable_rate)
+    # controls are counted in use cases, not drugs
+    n_usable_cases = sum(not c["missing_numbers"] for u in usecases for c in u["use_cases"])
+    ctl_total = n_usable_cases + round((len(drugs) - len(usecases)) * n_usable_cases / len(usecases)) if usecases else 0
+    done_ctl = len({r["id"] for r in controls if r.get("doc_id") in usable})
     steps = [("prep", 1 if drugs else 0, 1), ("extract", len(usecases), len(drugs)),
-             ("generate", len(done_gen), gen_total)]
+             ("generate", len(done_gen), gen_total), ("control", done_ctl, ctl_total)]
 
     lines = generator_header("drug_context.py", "drug_context.py", last_log, steps)
     if drugs:
@@ -199,10 +217,11 @@ def report_drug_context():
                            f"{n_cases} use cases, {n_bad} failed number check"))
     lines.append(step_line("generate", len(done_gen), gen_total, per_item.get("generate"),
                            "total projected" if len(usecases) < len(drugs) else ""))
-    passed = sum(r["passed"] for r in records)
-    lines.append(f"  output    {len(records)} questions, {passed} passed the judge"
-                 f" ({passed / len(records):.0%})" if records else "  output    no questions yet")
-    return lines, steps, per_item, last_log, {dc.DRUGS_PATH: bad_d, dc.USECASES_PATH: bad_u, dc.OUTPUT_PATH: bad_r}
+    lines.append(step_line("control", done_ctl, ctl_total, per_item.get("control"),
+                           "use cases" + (", total projected" if len(usecases) < len(drugs) else "")))
+    lines += output_lines(records, controls)
+    return (lines, steps, per_item, last_log,
+            {dc.DRUGS_PATH: bad_d, dc.USECASES_PATH: bad_u, dc.OUTPUT_PATH: bad_r, dc.CONTROL_PATH: bad_c})
 
 
 def total_eta(steps, per_item):
@@ -218,7 +237,7 @@ def total_eta(steps, per_item):
 
 
 def render():
-    out = [f"sahte_oncul progress   {datetime.now():%Y-%m-%d %H:%M:%S}", ""]
+    out = [f"sahte_oncul progress   {datetime.now():%Y-%m-%d %H:%M:%S}   output: {OUT.relative_to(ROOT) if OUT.is_relative_to(ROOT) else OUT}/", ""]
     warnings = []
     for report in (report_wrong_rec, report_drug_context):
         lines, steps, per_item, last_log, broken = report()
@@ -234,7 +253,7 @@ def render():
                        f"({last_log['path'].name}); those items are retried on the next run")
         for path, n in broken.items():
             if n:
-                warnings.append(f"{path.relative_to(dc.DATA.parent)}: {n} unreadable line(s), probably cut off by "
+                warnings.append(f"{path.relative_to(ROOT)}: {n} unreadable line(s), probably cut off by "
                                 "a crash; the generator will fail to start until it is removed")
         out.append("")
     if warnings:

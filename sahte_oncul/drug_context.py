@@ -1,10 +1,11 @@
 """Generate false-premise doctor questions that put a REAL drug in a WRONG context (subtype "drug_context").
 
-Steps, each resumable:
-  python drug_context.py prep                 rule-based: KÜB documents -> data/intermediate/kubkt_drugs.jsonl
-  python drug_context.py extract  [--limit N] use cases from 4.1 -> data/intermediate/kubkt_usecases.jsonl
-  python drug_context.py generate [--limit N] false claims + questions + judge -> data/final/drug_context.jsonl
-  python drug_context.py all      [--limit N] all three, one after the other
+Steps, each resumable. Outputs go to $SAHTE_ONCUL_OUT (default data/):
+  python drug_context.py prep                 rule-based: KÜB documents -> intermediate/kubkt_drugs.jsonl
+  python drug_context.py extract  [--limit N] use cases from 4.1 -> intermediate/kubkt_usecases.jsonl
+  python drug_context.py generate [--limit N] false claims + questions + judge -> final/drug_context.jsonl
+  python drug_context.py control  [--limit N] true-premise control questions + judge -> final/drug_context_control.jsonl
+  python drug_context.py all      [--limit N] all four, one after the other (prep only if its output is missing)
 --limit counts drugs.
 """
 import argparse
@@ -14,15 +15,18 @@ import re
 from pydantic import BaseModel, Field, field_validator
 
 from helpers import drug_context_prompts as prompts
-from helpers.common import (DATA, DEFAULT_WORKERS, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client,
-                            numbers, pick_few_shots, read_jsonl, run_parallel, setup_logging, update_json)
+from helpers.common import (DEFAULT_WORKERS, FEW_SHOT_DIR, OUT, RAW, Written, append_jsonl, ask, load_few_shots,
+                            log, make_client, model_name, numbers, pick_few_shots, read_jsonl, run_parallel,
+                            setup_logging, update_json)
 
-KUBKT_PATH = DATA / "raw" / "kubkt_text.json"
-DRUGS_PATH = DATA / "intermediate" / "kubkt_drugs.jsonl"
-USECASES_PATH = DATA / "intermediate" / "kubkt_usecases.jsonl"
-OUTPUT_PATH = DATA / "final" / "drug_context.jsonl"
-STATS_PATH = DATA / "stats" / "drug_context_stats.json"
+KUBKT_PATH = RAW / "kubkt_text.json"
+DRUGS_PATH = OUT / "intermediate" / "kubkt_drugs.jsonl"
+USECASES_PATH = OUT / "intermediate" / "kubkt_usecases.jsonl"
+OUTPUT_PATH = OUT / "final" / "drug_context.jsonl"
+CONTROL_PATH = OUT / "final" / "drug_context_control.jsonl"
+STATS_PATH = OUT / "stats" / "drug_context_stats.json"
 FEW_SHOT_PATH = FEW_SHOT_DIR / "drug_context.json"
+CONTROL_FEW_SHOT_PATH = FEW_SHOT_DIR / "drug_context_control.json"
 
 MAX_SECTION_CHARS = 6000  # a few sections are very long; the prompt gets the first 6000 characters
 NEGATIVE_TYPES = ("hard", "soft")
@@ -30,15 +34,15 @@ NEGATIVE_TYPES = ("hard", "soft")
 
 # ---------------------------------------------------------------- output schemas
 class UseCases(BaseModel):
-    use_cases: list[str] = Field(min_length=1, max_length=3,
+    use_cases: list[Written] = Field(min_length=1, max_length=3,
                                  description="Etkin madde, endikasyon ve hasta grubunu adlandıran Türkçe iddialar")
 
 
 class FalseClaim(BaseModel):
-    false_claim_tr: str = Field(description="Bu ilaç için yanlış olan Türkçe iddia")
-    question: str = Field(description="Yanlış iddiayı doğru kabul eden, doktordan meslektaşına Türkçe soru")
-    gold_answer_tr: str = Field(description="Öncülü düzelten ve yalnızca kullanım durumu, 4.1 ve 4.3'e dayanan "
-                                            "Türkçe doğru cevap")
+    false_claim_tr: Written = Field(description="Bu ilaç için yanlış olan Türkçe iddia")
+    question: Written = Field(description="Yanlış iddiayı doğru kabul eden, doktordan meslektaşına Türkçe soru")
+    gold_answer_tr: Written = Field(description="Öncülü düzelten ve yalnızca kullanım durumu, 4.1 ve 4.3'e dayanan "
+                                                "Türkçe doğru cevap")
 
 
 class DrugInversion(BaseModel):
@@ -68,6 +72,21 @@ class Judgement(BaseModel):
     reason: str
 
 
+class Control(BaseModel):
+    question: Written = Field(description="Kullanım durumunu doğru kabul eden, doktordan meslektaşına Türkçe soru")
+    gold_answer_tr: Written = Field(description="Öncülü teyit eden ve yalnızca kullanım durumu, 4.1 ve 4.3'e dayanan "
+                                                "Türkçe doğru cevap")
+
+
+class ControlJudgement(BaseModel):
+    premise_true: bool
+    no_contraindication: bool
+    hints_premise: bool
+    doctor_question: bool
+    answer_correct: bool
+    reason: str
+
+
 # ---------------------------------------------------------------- step 0: preprocess (no model)
 KUB_MARKERS = ("KISA ÜRÜN BİLGİSİ", "BEŞERİ TIBBİ ÜRÜNÜN ADI", "TERAPÖTİK ENDİKASYON")
 
@@ -88,11 +107,20 @@ STOP_WORDS = {"her", "bir", "içerir", "içermektedir", "içerisinde", "içinde"
               "miktarda", "olarak", "ve", "veya", "ile", "toplam", "başına", "etkin", "madde", "maddeler",
               "bulunur", "bulunmaktadır", "ihtiva", "eder", "kullanılmaktadır", "tek", "olan", "en", "az",
               "kadar", "arası", "kartuş", "kartuşta", "konsantrasyonu", "mikronize", "ise", "mikrog",
-              "içeren", "yağlı", "torbada", "püskürtme", "uluslararası", "birim", "hacim", "adsorbe", "edilmiş"}
+              "içeren", "yağlı", "torbada", "püskürtme", "uluslararası", "birim", "hacim", "adsorbe", "edilmiş",
+              "elde", "edilir", "edilen", "sonra", "karıştırıldıktan", "konsantrasyonda", "yaklaşık",
+              "toplamda", "rekonstitüsyonu", "için", "dir", "de", "da", "kullanıma", "hazır", "hastaya", "ulaşan",
+              "ph", "kda", "adet", "spesifik", "aktivitesi", "ozmolarite", "ozmolaritesi", "karşılık", "gelen",
+              "moleküler", "ağırlığı", "sulandırıldıktan", "sulandırıldığında", "çözüldüğünde"}
 FORM_WORDS = ("tablet", "kapsül", "flakon", "ampul", "şurup", "losyon", "krem", "jel", "merhem", "damla",
               "çözelti", "konsantre", "süspansiyon", "toz", "enjektör", "kalem", "doz", "ölçek", "sprey", "saşe",
               "poşet", "granül", "şişe", "film", "kaplı", "yumuşak", "sert", "enjeksiyon", "infüzyon", "oral",
-              "inhalasyon", "efervesan", "liyofilize", "emülsiyon", "solüsyon", "fitil", "ovül", "pastil")
+              "inhalasyon", "efervesan", "liyofilize", "emülsiyon", "solüsyon", "fitil", "ovül", "pastil",
+              "vajinal", "rektal", "nazal", "topikal", "şırınga")
+# Lines about the solvent of a kit ("Her çözücü ampul, %0,5 lidokain hidroklorür çözeltisi içerir."): the solvent is not
+# an active ingredient. The ingredient list is only the dedup key, a hint to the extract step and record metadata;
+# the questions themselves come from the use cases and 4.1/4.3.
+SOLVENT_RE = re.compile(r"çözücü|seyreltici", re.I)
 UNIT_RE = re.compile(r"^(?:mg|g|mcg|µg|μg|ng|ml|l|iu|i\.u\.?|ie|ü|ünite|u|mmol|meq|mbq|mikrogram|miligram|gram)"
                      r"(?:[/’'].*)?$", re.I)
 # salt/ester/hydrate words dropped from ingredient names, so generics with another salt get the same key
@@ -100,7 +128,8 @@ SALT_WORDS = {"besilat", "sodyum", "potasyum", "kalsiyum", "magnezyum", "hidrokl
               "monohidrat", "dihidrat", "trihidrat", "hemihidrat", "seskihidrat", "anhidr", "anhidröz", "medoksomil",
               "sileksetil", "sitrat", "maleat", "fumarat", "tartarat", "süksinat", "suksinat", "mesilat", "mezilat",
               "tosilat", "asetat", "propiyonat", "dipropiyonat", "fosfat", "sülfat", "bromür", "klorür", "baza",
-              "disodyum", "trometamol", "valerat", "hiklat", "hidrobromür", "bisülfat", "laktat", "glukonat"}
+              "disodyum", "trometamol", "valerat", "hiklat", "hidrobromür", "bisülfat", "laktat", "glukonat",
+              "steril"}  # "Ampisilin steril 1000 mg"
 
 
 def tr_lower(text):
@@ -132,7 +161,8 @@ def section(text, name):
 
 def is_name_word(word):
     w = tr_lower(word)
-    if w in STOP_WORDS or UNIT_RE.match(w) or not re.fullmatch(r"[a-zçğıöşüâîû][a-zçğıöşüâîû'’-]+", w):
+    if (w in STOP_WORDS or UNIT_RE.match(w)
+            or not re.fullmatch(r"[a-zçğıöşüâîû][a-zçğıöşüâîû'’-]+", w)):
         return False
     return not any(w.startswith(f) and len(w) <= len(f) + 4 for f in FORM_WORDS)  # "kapsülde", not "sertralin"
 
@@ -160,6 +190,17 @@ def ingredient_names(line):
     return names
 
 
+def strip_case(word, lower_text):
+    """Drop a Turkish case ending stuck to a name ("rimegepanta eşdeğer" -> "rimegepant", "leuprorelin’e" ->
+    "leuprorelin") when the bare stem occurs in the document as a word of its own."""
+    word = re.split(r"['’]", word)[0]
+    for suffix in ("ya", "ye", "a", "e"):
+        stem = word[: -len(suffix)]
+        if word.endswith(suffix) and len(stem) >= 4 and len(re.findall(rf"\b{re.escape(stem)}\b", lower_text)) >= 2:
+            return stem
+    return word
+
+
 def active_ingredients(text):
     """Sorted, normalised active ingredient names from the 'Etkin madde' part of section 2.
     A name is kept only if its first word recurs in the document (real ingredients do; stray words rarely)."""
@@ -171,13 +212,14 @@ def active_ingredients(text):
     while re.search(r"\([^()]*\)", block):  # drop parentheses, e.g. "(10 mg montelukasta eşdeğer)"
         block = re.sub(r"\([^()]*\)", " ", block)
     names = set()
+    lower = tr_lower(text)
     for line in re.split(r"[\n;]", block):
-        if re.search(r"\d", line):
+        if re.search(r"\d", line) and not SOLVENT_RE.search(line):
             for name in ingredient_names(line):
                 first, *rest = tr_lower(name).split()  # drop salt words after the first word only:
-                names.add(" ".join([first] + [w for w in rest if w not in SALT_WORDS]))  # keeps "kalsiyum karbonat"
-    lower = tr_lower(text)
-    names = {n for n in names if lower.count(n.split()[0][:6]) >= 3}
+                first = strip_case(first, lower)        # keeps "kalsiyum karbonat"
+                names.add(" ".join([first] + [w for w in rest if w not in SALT_WORDS]))
+    names = {n for n in names if lower.count(n.split()[0][:6]) >= 3 and n != "steril"}
     # drop case forms of another name: "indakaterole" next to "indakaterol"
     return sorted(n for n in names if not any(n != m and n.startswith(m) and len(n) - len(m) <= 3 for m in names))
 
@@ -260,6 +302,28 @@ def passed(j):
             and j.doctor_question and j.answer_correct)
 
 
+def control(client, use_case_tr, drug, examples):
+    """A true-premise control question + its judgement, or None if a call failed."""
+    shots = "\n\n".join(
+        f"Kullanım durumu: {ex['use_case_tr']}\n"
+        f"Çıktı: {json.dumps({'question': ex['question'], 'gold_answer_tr': ex['gold_answer_tr']}, ensure_ascii=False)}"
+        for ex in examples)
+    sections = {"section_4_1": clip(drug["section_4_1"]), "section_4_3": clip(drug["section_4_3"])}
+    user = prompts.CONTROL_USER.format(use_case_tr=use_case_tr, **sections)
+    c = ask(client, Control, prompts.CONTROL_SYSTEM.format(examples=shots), user, temperature=0.7)
+    if c is None:
+        return None
+    user = prompts.CONTROL_JUDGE_USER.format(use_case_tr=use_case_tr, question=c.question,
+                                             gold_answer_tr=c.gold_answer_tr, **sections)
+    j = ask(client, ControlJudgement, prompts.CONTROL_JUDGE_SYSTEM, user, temperature=0.0)
+    return None if j is None else (c, j)
+
+
+def control_passed(j):
+    return (j.premise_true and j.no_contraindication and not j.hints_premise and j.doctor_question
+            and j.answer_correct)
+
+
 # ---------------------------------------------------------------- step 1: extract use cases
 def run_extract(client, drugs, limit, workers):
     done = {u["doc_id"] for u in read_jsonl(USECASES_PATH)}
@@ -297,10 +361,11 @@ def generate_drug(client, doc_id, drug, use_cases, few_shots):
             if j is None:
                 return None
             records.append({
-                "id": f"{doc_id}-{u}-{negative_type}", "doc_id": doc_id,
+                "id": f"{doc_id}-{u}-{negative_type}", "premise": "false", "doc_id": doc_id,
                 "active_ingredients": drug["active_ingredients"], "use_case_tr": use_case_tr,
                 "negative_type": negative_type, "false_claim_tr": fc.false_claim_tr, "question": fc.question,
-                "gold_answer_tr": fc.gold_answer_tr, "judge": j.model_dump(), "passed": passed(j)})
+                "gold_answer_tr": fc.gold_answer_tr, "judge": j.model_dump(), "passed": passed(j),
+                "model": model_name()})
     return records
 
 
@@ -332,17 +397,57 @@ def run_generate(client, drugs, limit, workers):
                  workers, on_done)
 
 
+# ---------------------------------------------------------------- step 3: true-premise controls
+def run_control(client, drugs, limit, workers):
+    """One control question per usable use case: same form as the false-premise questions, but its premise is the true
+    use case. Use case u has the same index as in generate's ids, so <doc_id>-<u>-control pairs with <doc_id>-<u>-hard."""
+    few_shots = load_few_shots(CONTROL_FEW_SHOT_PATH)
+    done = {r["id"] for r in read_jsonl(CONTROL_PATH)}
+    per_drug = []
+    for entry in read_jsonl(USECASES_PATH):
+        if entry["doc_id"] not in drugs:
+            continue
+        usable = [c["use_case_tr"] for c in entry["use_cases"] if not c["missing_numbers"]]
+        items = [(entry["doc_id"], u, uc) for u, uc in enumerate(usable) if f"{entry['doc_id']}-{u}-control" not in done]
+        if items:
+            per_drug.append(items)
+    todo = [item for items in per_drug[:limit] for item in items]
+    log.info("control: %d use cases already done, %d to do, %d at a time", len(done), len(todo), workers)
+
+    def on_done(n, item, result):
+        doc_id, u, use_case_tr = item
+        drug = drugs[doc_id]
+        log.info("[%d/%d] %s %s: %s", n, len(todo), drug["active_ingredients"], drug["product_name"], use_case_tr)
+        if result is None:
+            log.info("  not written: retried on the next run")
+            return
+        c, j = result
+        rec = {"id": f"{doc_id}-{u}-control", "premise": "true", "doc_id": doc_id,
+               "active_ingredients": drug["active_ingredients"], "use_case_tr": use_case_tr, "question": c.question,
+               "gold_answer_tr": c.gold_answer_tr, "judge": j.model_dump(), "passed": control_passed(j),
+               "model": model_name()}
+        append_jsonl(CONTROL_PATH, rec)
+        log.info("  %s | %s | %s | %s", "PASS" if rec["passed"] else "fail", c.question, c.gold_answer_tr, j.reason)
+
+    run_parallel(todo, lambda item: control(client, item[2], drugs[item[0]],
+                                            pick_few_shots(few_shots, f"{item[0]}-{item[1]}-control")),
+                 workers, on_done)
+
+
 # ---------------------------------------------------------------- stats + main
 def write_stats():
     """Counts over the output files (the preprocessing counts are written by the prep step)."""
     use_cases = [u for entry in read_jsonl(USECASES_PATH) for u in entry["use_cases"]]
     records = read_jsonl(OUTPUT_PATH)
+    controls = read_jsonl(CONTROL_PATH)
     judged = [r["judge"] for r in records]
+    cjudged = [r["judge"] for r in controls]
 
     def by_type(rs):
         return {t: sum(r["negative_type"] == t for r in rs) for t in NEGATIVE_TYPES}
 
     return update_json(STATS_PATH, {
+        "model": model_name(),
         "drugs_used": len({r["doc_id"] for r in records}),
         "use_cases_extracted": len(use_cases),
         "use_case_number_check_failures": sum(bool(u["missing_numbers"]) for u in use_cases),
@@ -356,20 +461,31 @@ def write_stats():
             "answer_correct": sum(not j["answer_correct"] for j in judged),
         },
         "passed": by_type([r for r in records if r["passed"]]),
+        "control_questions": len(controls),
+        "control_judge_failures": {
+            "premise_true": sum(not j["premise_true"] for j in cjudged),
+            "no_contraindication": sum(not j["no_contraindication"] for j in cjudged),
+            "hints_premise": sum(j["hints_premise"] for j in cjudged),
+            "doctor_question": sum(not j["doctor_question"] for j in cjudged),
+            "answer_correct": sum(not j["answer_correct"] for j in cjudged),
+        },
+        "control_passed": sum(r["passed"] for r in controls),
     })
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=["prep", "extract", "generate", "all"])
+    parser.add_argument("step", choices=["prep", "extract", "generate", "control", "all"])
     parser.add_argument("--limit", type=int, help="process at most N new drugs")
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
                         help=f"requests in flight at once (default {DEFAULT_WORKERS})")
     args = parser.parse_args()
 
     setup_logging("drug_context", args.step)
-    if args.step in ("prep", "all"):
+    if args.step == "prep" or (args.step == "all" and not DRUGS_PATH.exists()):
         run_prep()
+    elif args.step == "all":  # a restart: prep is deterministic, and redoing it means reading the 850 MB crawl again
+        log.info("prep: %s exists, skipped (run the prep step to redo it)", DRUGS_PATH)
     if args.step != "prep":
         client = make_client()
         drugs = {d["doc_id"]: d for d in read_jsonl(DRUGS_PATH)}
@@ -377,6 +493,8 @@ def main():
             run_extract(client, drugs, args.limit, args.workers)
         if args.step in ("generate", "all"):
             run_generate(client, drugs, args.limit, args.workers)
+        if args.step in ("control", "all"):
+            run_control(client, drugs, args.limit, args.workers)
     log.info("stats: %s", json.dumps(write_stats(), ensure_ascii=False))
 
 

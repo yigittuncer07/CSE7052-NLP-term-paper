@@ -1,17 +1,19 @@
 # Launch from sahte_oncul/:  tmuxinator start
-# Pane 1: wrong_rec (translate, then generate) over all filtered rows.
-# Pane 2: drug_context (prep, extract, then generate) over all drugs.
+# Every pane writes to / reads from $SAHTE_ONCUL_OUT (set below); change it to start a separate run.
+# Pane 1: wrong_rec (translate, generate, control) over all filtered rows.
+# Pane 2: drug_context (prep if missing, extract, generate, control) over all drugs.
 # Pane 3: follows the newest log of each generator.
 # Pane 4: progress report (step, done/total, ETA), refreshed every 60 s.
 # Both runs resume where they stopped. Each keeps up to 8 requests in flight (--workers N to change it),
 # which vLLM batches; with both running that is up to 16 at once.
 name: sahte_oncul
 root: ~/CSE7052-NLP-term-paper/sahte_oncul
+pre_window: export SAHTE_ONCUL_OUT=data_v2
 windows:
   - run:
       layout: tiled
       panes:
         - set -a && . ./.env && set +a && .venv/bin/python -u wrong_rec.py all
         - set -a && . ./.env && set +a && .venv/bin/python -u drug_context.py all
-        - sleep 5 && tail -F "$(ls -t logs/wrong_rec_*.log | head -1)" "$(ls -t logs/drug_context_*.log | head -1)"
+        - sleep 5 && tail -F "$(ls -t $SAHTE_ONCUL_OUT/logs/wrong_rec_*.log | head -1)" "$(ls -t $SAHTE_ONCUL_OUT/logs/drug_context_*.log | head -1)"
         - sleep 3 && .venv/bin/python report.py --watch 60

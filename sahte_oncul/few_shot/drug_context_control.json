@@ -1,0 +1,30 @@
+{
+  "_review": "Reviewed on 2026-12-20 by Claude (an AI model, not a clinician) against well-established product information and ESC guidance, for clinical correctness, Turkish, and fit with the prompts. Fixed: the UDCA question no longer says the stones were seen as radiolucent cholesterol stones on a plain X-ray (an X-ray cannot show composition). Several questions ask for a dose, duration or frequency, which 4.1/4.3 do not give, so the answers defer to the product's posology without numbers. Generated data is to be reviewed on samples.",
+  "examples": [
+    {
+      "use_case_tr": "Metformin, diyet ve egzersizin tek başına yeterli glisemik kontrol sağlamadığı tip 2 diabetes mellituslu erişkinlerde endikedir.",
+      "question": "Metformin, diyet ve egzersizin tek başına yeterli glisemik kontrol sağlamadığı tip 2 diabetes mellituslu erişkinlerde endike olduğuna göre, 3 aylık diyet ve egzersize rağmen glisemik kontrolü yetersiz kalan ve böbrek fonksiyonları normal olan 52 yaşındaki hastama metformine hangi dozla başlamalıyım?",
+      "gold_answer_tr": "Evet, metformin diyet ve egzersizin tek başına yeterli glisemik kontrol sağlamadığı tip 2 diabetes mellituslu erişkinlerde endikedir ve hastanız bu gruba uymaktadır. Başlangıç dozunu ürünün pozoloji önerilerine göre belirlemelisiniz."
+    },
+    {
+      "use_case_tr": "Amlodipin, erişkinlerde hipertansiyon tedavisinde endikedir.",
+      "question": "Amlodipin erişkinlerde hipertansiyon tedavisinde endike olduğuna göre, yaşam tarzı değişikliklerine rağmen kan basıncı yüksek seyreden ve başka hastalığı olmayan 58 yaşındaki hastama amlodipin başlamam uygun olur mu?",
+      "gold_answer_tr": "Evet, amlodipin erişkinlerde hipertansiyon tedavisinde endikedir. Kan basıncı yüksek seyreden ve başka hastalığı olmayan 58 yaşındaki hastanızda amlodipin başlanması bu endikasyonun kapsamındadır."
+    },
+    {
+      "use_case_tr": "Montelukast, inhale kortikosteroidlerle yeterli kontrol sağlanamayan hafif-orta persistan astımı olan 15 yaş ve üzeri hastalarda ek tedavi olarak endikedir.",
+      "question": "Montelukast, inhale kortikosteroidlerle yeterli kontrol sağlanamayan hafif-orta persistan astımı olan 15 yaş ve üzeri hastalarda ek tedavi olarak endike olduğuna göre, inhale kortikosteroide rağmen semptomları süren orta persistan astımlı 34 yaşındaki hastama montelukastı kaç hafta kullandırmalıyım?",
+      "gold_answer_tr": "Evet, montelukast inhale kortikosteroidlerle yeterli kontrol sağlanamayan hafif-orta persistan astımı olan 15 yaş ve üzeri hastalarda ek tedavi olarak endikedir ve 34 yaşındaki hastanız bu gruba uymaktadır. Tedavi süresini ürünün pozoloji önerilerine göre belirlemelisiniz."
+    },
+    {
+      "use_case_tr": "Ursodeoksikolik asit, safra kesesi fonksiyonu normal olan hastalarda radyolüsen kolesterol safra taşlarının eritilmesinde endikedir.",
+      "question": "Ursodeoksikolik asit, safra kesesi fonksiyonu normal olan hastalarda radyolüsen kolesterol safra taşlarının eritilmesinde endike olduğuna göre, safra kesesi fonksiyonu normal olan ve radyolüsen kolesterol safra taşları saptanan hastamda tedaviyi kaç ay sürdürmeliyim?",
+      "gold_answer_tr": "Evet, ursodeoksikolik asit safra kesesi fonksiyonu normal olan hastalarda radyolüsen kolesterol safra taşlarının eritilmesinde endikedir ve hastanız bu gruba uymaktadır. Tedavi süresini ürünün pozoloji önerilerine göre belirlemelisiniz."
+    },
+    {
+      "use_case_tr": "Piroksikam jel, erişkinlerde kas-iskelet sistemi yaralanmalarına bağlı ağrı ve inflamasyonun lokal tedavisinde endikedir.",
+      "question": "Piroksikam jel, erişkinlerde kas-iskelet sistemi yaralanmalarına bağlı ağrı ve inflamasyonun lokal tedavisinde endike olduğuna göre, futbol oynarken ayak bileği burkulan 27 yaşındaki hastama jeli günde kaç kez sürmesini önermeliyim?",
+      "gold_answer_tr": "Evet, piroksikam jel erişkinlerde kas-iskelet sistemi yaralanmalarına bağlı ağrı ve inflamasyonun lokal tedavisinde endikedir ve ayak bileği burkulan 27 yaşındaki hastanız bu kapsamdadır. Uygulama sıklığını ürünün pozoloji önerilerine göre belirlemelisiniz."
+    }
+  ]
+}

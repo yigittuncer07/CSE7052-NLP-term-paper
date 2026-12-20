@@ -1,0 +1,30 @@
+{
+  "_review": "Reviewed on 2026-12-20 by Claude (an AI model, not a clinician) against well-established product information and ESC guidance, for clinical correctness, Turkish, and fit with the prompts. Fixed: the HFrEF question now restates the claim in full. The LDL-C example deliberately has a true premise but a 'no' answer (140 -> 90 mg/dL is a 36% fall and above 55 mg/dL), so the model does not learn that a true premise always means 'yes'. Generated data is to be reviewed on samples.",
+  "examples": [
+    {
+      "claim_tr": "HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil) kalp yetmezliğinin kötüleşmesi ve kalp yetmezliği nedeniyle hastaneye yatış riskini artırdıkları için önerilmez.",
+      "question": "HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil), kalp yetmezliğinin kötüleşmesi ve kalp yetmezliği nedeniyle hastaneye yatış riskini artırdıkları için önerilmediğine göre, hızlı ventrikül yanıtlı AF'si olan HFrEF hastamda diltiazemi tedavi seçeneklerinden çıkarmam uygun olur mu?",
+      "gold_answer_tr": "Evet, bu bilgi doğru: HFrEF hastalarında non-dihidropiridin kalsiyum kanal blokerleri (diltiazem veya verapamil), kalp yetmezliğinin kötüleşmesi ve kalp yetmezliği nedeniyle hastaneye yatış riskini artırdıkları için önerilmez. Bu nedenle HFrEF'li hastanızda diltiazemi tedavi seçeneklerinden çıkarmanız uygundur."
+    },
+    {
+      "claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için kateter ablasyonu önerilir.",
+      "question": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında semptomatik paroksismal veya persistan AF hastalarında kateter ablasyonu önerildiğine göre, iki antiaritmik ilaca rağmen semptomatik olan persistan AF'li hastamı ablasyona yönlendirmem uygun olur mu?",
+      "gold_answer_tr": "Evet, bu doğru: antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için kateter ablasyonu önerilir. Antiaritmik ilaçlara rağmen semptomatik olan persistan AF'li hastanızı ablasyona yönlendirmeniz uygundur."
+    },
+    {
+      "claim_tr": "Akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir.",
+      "question": "AKS sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyak rehabilitasyon programına katılım önerildiğine göre, AKS sonrası taburcu ettiğim 78 yaşındaki hastamı bir rehabilitasyon programına yönlendirmem uygun olur mu?",
+      "gold_answer_tr": "Evet, bu doğru: akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir. 78 yaşındaki hastanızı bir kardiyak rehabilitasyon programına yönlendirmeniz uygundur."
+    },
+    {
+      "claim_tr": "Çok yüksek kardiyovasküler riskli hastalarda LDL-K'de başlangıca göre ≥%50 azalma ve <1,4 mmol/L (<55 mg/dL) LDL-K hedefi önerilir.",
+      "question": "Çok yüksek kardiyovasküler riskli hastalarda LDL-K'de başlangıca göre ≥%50 azalma ve <1,4 mmol/L (<55 mg/dL) LDL-K hedefi önerildiğine göre, başlangıçta LDL-K'si 140 mg/dL olan ve tedaviyle 90 mg/dL'ye inen çok yüksek riskli hastamı hedefte kabul edebilir miyim?",
+      "gold_answer_tr": "Evet, hedefler doğru: çok yüksek kardiyovasküler riskli hastalarda LDL-K'de başlangıca göre ≥%50 azalma ve <1,4 mmol/L (<55 mg/dL) LDL-K hedefi önerilir. Ancak hastanızı hedefte kabul edemezsiniz: 90 mg/dL, <55 mg/dL hedefinin üzerindedir ve 140 mg/dL'den 90 mg/dL'ye düşüş %50'nin altında bir azalmadır."
+    },
+    {
+      "claim_tr": "Devam eden iskemisi olmayan ve miyokart enfarktüsünden 48 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerilir.",
+      "question": "Devam eden iskemisi olmayan ve MI'dan 48 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerildiğine göre, devam eden iskemisi olmayan ve MI'ın 5. gününde VF gelişen hastamda ICD implantasyonu planlamam uygun olur mu?",
+      "gold_answer_tr": "Evet, bu doğru: devam eden iskemisi olmayan ve miyokart enfarktüsünden 48 saatten daha sonra belgelenmiş VF veya hemodinamik olarak tolere edilemeyen VT gelişen hastalarda ICD implantasyonu önerilir. Hastanızda VF, MI'ın 5. gününde, yani 48 saatten sonra gelişmiş ve devam eden iskemi yok; bu nedenle ICD implantasyonu planlamanız uygundur."
+    }
+  ]
+}

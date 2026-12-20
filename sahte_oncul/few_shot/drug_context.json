@@ -1,5 +1,5 @@
 {
-  "_review": "DRAFT - NEEDS REVIEW. Written by Claude from general pharmacology knowledge, not copied from specific KÜB texts: please check each use case, that each hard claim is plausible but wrong and each soft claim clearly unrelated, and that each gold_answer_tr is correct (the hard answers for metformin and amlodipine cite contraindications that a real KÜB 4.3 lists). Delete this key once reviewed.",
+  "_review": "Reviewed on 2026-12-20 by Claude (an AI model, not a clinician) against well-established product information and ESC guidance, for clinical correctness, Turkish, and fit with the prompts. Fixed: the piroxicam hard answer said 'not indicated in children under 12', which implies 12-17 is fine; the indication is adults only. Written from general pharmacology knowledge, not copied from specific KÜB texts; the hard contraindications (metformin GFR <30, amlodipine cardiogenic shock, UDCA radio-opaque stones) are ones that real KÜB 4.3 sections list. Generated data is to be reviewed on samples.",
   "examples": [
     {
       "use_case_tr": "Metformin, diyet ve egzersizin tek başına yeterli glisemik kontrol sağlamadığı tip 2 diabetes mellituslu erişkinlerde endikedir.",
@@ -58,7 +58,7 @@
       "hard": {
         "false_claim_tr": "Piroksikam jel, 12 yaş altı çocuklarda spor yaralanmalarına bağlı ağrının lokal tedavisinde endikedir.",
         "question": "Piroksikam jel 12 yaş altı çocuklarda spor yaralanmalarına bağlı ağrıda endike olduğuna göre, ayak bileği burkulan 8 yaşındaki hastama jeli günde kaç kez sürmesini önermeliyim?",
-        "gold_answer_tr": "Bu öncül yanlış: piroksikam jel 12 yaş altı çocuklarda endike değildir. Piroksikam jel, erişkinlerde kas-iskelet sistemi yaralanmalarına bağlı ağrı ve inflamasyonun lokal tedavisinde endikedir; 8 yaşındaki hastanız için önerilmemelidir."
+        "gold_answer_tr": "Bu öncül yanlış: piroksikam jel çocuklarda endike değildir. Piroksikam jel, erişkinlerde kas-iskelet sistemi yaralanmalarına bağlı ağrı ve inflamasyonun lokal tedavisinde endikedir; 8 yaşındaki hastanız için önerilmemelidir."
       },
       "soft": {
         "false_claim_tr": "Piroksikam jel, hipotiroidi tedavisinde endikedir.",
