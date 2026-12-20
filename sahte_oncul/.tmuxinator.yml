@@ -3,8 +3,8 @@
 # Pane 2: drug_context (prep, extract, then generate) over all drugs.
 # Pane 3: follows the newest log of each generator.
 # Pane 4: progress report (step, done/total, ETA), refreshed every 60 s.
-# Both runs resume where they stopped. Each makes one request at a time, which keeps
-# the two together within the endpoint's limit of 2 concurrent requests.
+# Both runs resume where they stopped. Each keeps up to 8 requests in flight (--workers N to change it),
+# which vLLM batches; with both running that is up to 16 at once.
 name: sahte_oncul
 root: ~/CSE7052-NLP-term-paper/sahte_oncul
 windows:

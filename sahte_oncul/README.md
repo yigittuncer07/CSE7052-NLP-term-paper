@@ -15,7 +15,7 @@ Both work the same way:
   stop and restart at any time.
 - Each API call is tried once. An item with a failed call writes nothing
   and is tried again on the next run.
-- `--limit N` processes at most N new items per step.
+- `--limit N` processes at most N new items per step; `--workers N` sets how many requests are in flight (default 8, see Concurrency).
 - Generation calls show 2 random few-shot examples, seeded by the item, so a rerun picks
   the same ones.
 - Each question comes with a **gold answer** (`gold_answer_tr`): the reply a good medical
@@ -161,8 +161,16 @@ tmuxinator start     # uses .tmuxinator.yml
 ```
 
 There are four panes: `wrong_rec.py all`, `drug_context.py all`, one following the newest
-log of each, and a progress report refreshed every minute. Each run resumes where it stopped and makes one request at a time, so the two
-together stay within the endpoint's limit of 2 concurrent requests.
+log of each, and a progress report refreshed every minute. Each run resumes where it stopped.
+
+### Concurrency
+
+Every model step keeps up to 8 requests in flight (`DEFAULT_WORKERS` in `helpers/common.py`); vLLM batches
+them, so throughput grows almost linearly. Use `--workers N` to change it, e.g. `--workers 1` for an endpoint
+that allows few concurrent requests. Items finish out of order; only the main thread writes the output files,
+and each item is written as soon as it finishes, so resuming works as before. Ctrl-C exits at once and drops
+the calls in flight; those items are retried on the next run. In the logs, `[n/N]` now marks the n-th item to
+*finish*, so the report's time per item is the real throughput.
 
 ### Progress report
 

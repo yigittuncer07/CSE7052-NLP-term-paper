@@ -14,8 +14,8 @@ import re
 from pydantic import BaseModel, Field, field_validator
 
 from helpers import drug_context_prompts as prompts
-from helpers.common import (DATA, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client, numbers,
-                            pick_few_shots, read_jsonl, setup_logging, update_json)
+from helpers.common import (DATA, DEFAULT_WORKERS, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client,
+                            numbers, pick_few_shots, read_jsonl, run_parallel, setup_logging, update_json)
 
 KUBKT_PATH = DATA / "raw" / "kubkt_text.json"
 DRUGS_PATH = DATA / "intermediate" / "kubkt_drugs.jsonl"
@@ -261,16 +261,17 @@ def passed(j):
 
 
 # ---------------------------------------------------------------- step 1: extract use cases
-def run_extract(client, drugs, limit):
+def run_extract(client, drugs, limit, workers):
     done = {u["doc_id"] for u in read_jsonl(USECASES_PATH)}
     todo = [doc_id for doc_id in drugs if doc_id not in done][:limit]
-    log.info("extract: %d drugs, %d already done, %d to do", len(drugs), len(done), len(todo))
-    for n, doc_id in enumerate(todo, 1):
+    log.info("extract: %d drugs, %d already done, %d to do, %d at a time", len(drugs), len(done), len(todo), workers)
+
+    def on_done(n, doc_id, use_cases):
         drug = drugs[doc_id]
         log.info("[%d/%d] %s %s", n, len(todo), drug["active_ingredients"], drug["product_name"])
-        use_cases = extract_use_cases(client, drug)
         if use_cases is None:
-            continue  # not written, so it is retried on the next run
+            log.info("  not written: retried on the next run")
+            return
         # number check: every number in a use case must appear in section 4.1
         checked = [{"use_case_tr": u, "missing_numbers": sorted(numbers(u) - numbers(drug["section_4_1"]))}
                    for u in use_cases]
@@ -278,6 +279,8 @@ def run_extract(client, drugs, limit):
         for u in checked:
             log.info("  %s%s", u["use_case_tr"],
                      f"  [number check FAILED, missing {u['missing_numbers']}: skipped]" if u["missing_numbers"] else "")
+
+    run_parallel(todo, lambda doc_id: extract_use_cases(client, drugs[doc_id]), workers, on_done)
 
 
 # ---------------------------------------------------------------- step 2: generate + judge
@@ -301,7 +304,7 @@ def generate_drug(client, doc_id, drug, use_cases, few_shots):
     return records
 
 
-def run_generate(client, drugs, limit):
+def run_generate(client, drugs, limit, workers):
     few_shots = load_few_shots(FEW_SHOT_PATH)
     done = {r["doc_id"] for r in read_jsonl(OUTPUT_PATH)}
     todo = []
@@ -310,18 +313,23 @@ def run_generate(client, drugs, limit):
         if usable and entry["doc_id"] in drugs and entry["doc_id"] not in done:
             todo.append((entry["doc_id"], usable))
     todo = todo[:limit]
-    log.info("generate: %d drugs already done, %d to do", len(done), len(todo))
-    for n, (doc_id, use_cases) in enumerate(todo, 1):
+    log.info("generate: %d drugs already done, %d to do, %d at a time", len(done), len(todo), workers)
+
+    def on_done(n, item, records):
+        doc_id, use_cases = item
         drug = drugs[doc_id]
         log.info("[%d/%d] %s %s: %d use cases", n, len(todo), drug["active_ingredients"], drug["product_name"],
                  len(use_cases))
-        records = generate_drug(client, doc_id, drug, use_cases, few_shots)
         if records is None:
-            continue  # nothing written, so the whole drug is retried on the next run
+            log.info("  not written: the whole drug is retried on the next run")
+            return
         for rec in records:
             append_jsonl(OUTPUT_PATH, rec)
             log.info("  %s %s | %s | %s | %s | %s", "PASS" if rec["passed"] else "fail", rec["negative_type"],
                      rec["false_claim_tr"], rec["question"], rec["gold_answer_tr"], rec["judge"]["reason"])
+
+    run_parallel(todo, lambda item: generate_drug(client, item[0], drugs[item[0]], item[1], few_shots),
+                 workers, on_done)
 
 
 # ---------------------------------------------------------------- stats + main
@@ -355,6 +363,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=["prep", "extract", "generate", "all"])
     parser.add_argument("--limit", type=int, help="process at most N new drugs")
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                        help=f"requests in flight at once (default {DEFAULT_WORKERS})")
     args = parser.parse_args()
 
     setup_logging("drug_context", args.step)
@@ -364,9 +374,9 @@ def main():
         client = make_client()
         drugs = {d["doc_id"]: d for d in read_jsonl(DRUGS_PATH)}
         if args.step in ("extract", "all"):
-            run_extract(client, drugs, args.limit)
+            run_extract(client, drugs, args.limit, args.workers)
         if args.step in ("generate", "all"):
-            run_generate(client, drugs, args.limit)
+            run_generate(client, drugs, args.limit, args.workers)
     log.info("stats: %s", json.dumps(write_stats(), ensure_ascii=False))
 
 

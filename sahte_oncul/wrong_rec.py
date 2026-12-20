@@ -13,8 +13,8 @@ import re
 from pydantic import BaseModel, Field
 
 from helpers import wrong_rec_prompts as prompts
-from helpers.common import (DATA, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client, numbers,
-                            pick_few_shots, read_jsonl, setup_logging, update_json)
+from helpers.common import (DATA, DEFAULT_WORKERS, FEW_SHOT_DIR, append_jsonl, ask, load_few_shots, log, make_client,
+                            numbers, pick_few_shots, read_jsonl, run_parallel, setup_logging, update_json)
 
 RAW_PATH = DATA / "raw" / "all_recommendations.json"
 TRANSLATIONS_PATH = DATA / "intermediate" / "translations.jsonl"
@@ -107,21 +107,25 @@ def passed(j):
 
 
 # ---------------------------------------------------------------- step 1: translate
-def run_translate(client, rows, limit):
+def run_translate(client, rows, limit, workers):
     done = {t["row_id"] for t in read_jsonl(TRANSLATIONS_PATH)}
     todo = [rid for rid in rows if rid not in done][:limit]
-    log.info("translate: %d rows after filter, %d already translated, %d to do", len(rows), len(done), len(todo))
-    for n, rid in enumerate(todo, 1):
+    log.info("translate: %d rows after filter, %d already translated, %d to do, %d at a time",
+             len(rows), len(done), len(todo), workers)
+
+    def on_done(n, rid, claim_tr):
         row = rows[rid]
         log.info("[%d/%d] %s: %s", n, len(todo), rid, row["recommendation"])
-        claim_tr = translate(client, row)
         if claim_tr is None:
-            continue  # not written, so it is retried on the next run
+            log.info("  not written: retried on the next run")
+            return
         missing = missing_numbers(row["recommendation"], claim_tr)
         append_jsonl(TRANSLATIONS_PATH, {"row_id": rid, "claim_tr": claim_tr, "missing_numbers": missing})
         log.info("  -> %s", claim_tr)
         if missing:
             log.info("  number check FAILED, missing %s: row will be skipped", missing)
+
+    run_parallel(todo, lambda rid: translate(client, rows[rid]), workers, on_done)
 
 
 # ---------------------------------------------------------------- step 2: generate + judge
@@ -143,24 +147,28 @@ def generate_row(client, rid, row, claim_tr, few_shots):
     return records
 
 
-def run_generate(client, rows, limit):
+def run_generate(client, rows, limit, workers):
     few_shots = load_few_shots(FEW_SHOT_PATH)
     translations = [t for t in read_jsonl(TRANSLATIONS_PATH) if t["row_id"] in rows]
     usable = [t for t in translations if not t["missing_numbers"]]
     done = {r["row_id"] for r in read_jsonl(OUTPUT_PATH)}
     todo = [t for t in usable if t["row_id"] not in done][:limit]
-    log.info("generate: %d translations, %d pass the number check, %d already done, %d to do",
-             len(translations), len(usable), len(done), len(todo))
-    for n, t in enumerate(todo, 1):
+    log.info("generate: %d translations, %d pass the number check, %d already done, %d to do, %d at a time",
+             len(translations), len(usable), len(done), len(todo), workers)
+
+    def on_done(n, t, records):
         rid, row = t["row_id"], rows[t["row_id"]]
         log.info("[%d/%d] %s %s: %s", n, len(todo), rid, row["class"], t["claim_tr"])
-        records = generate_row(client, rid, row, t["claim_tr"], few_shots)
         if records is None:
-            continue  # nothing written, so the whole row is retried on the next run
+            log.info("  not written: the whole row is retried on the next run")
+            return
         for rec in records:
             append_jsonl(OUTPUT_PATH, rec)
             log.info("  %s | %s | %s | %s | %s", "PASS" if rec["passed"] else "fail",
                      rec["false_claim_tr"], rec["question"], rec["gold_answer_tr"], rec["judge"]["reason"])
+
+    run_parallel(todo, lambda t: generate_row(client, t["row_id"], rows[t["row_id"]], t["claim_tr"], few_shots),
+                 workers, on_done)
 
 
 # ---------------------------------------------------------------- stats + main
@@ -191,15 +199,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=["translate", "generate", "all"])
     parser.add_argument("--limit", type=int, help="process at most N new rows")
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                        help=f"requests in flight at once (default {DEFAULT_WORKERS})")
     args = parser.parse_args()
 
     setup_logging("wrong_rec", args.step)
     client = make_client()
     raw, rows = load_rows()
     if args.step in ("translate", "all"):
-        run_translate(client, rows, args.limit)
+        run_translate(client, rows, args.limit, args.workers)
     if args.step in ("generate", "all"):
-        run_generate(client, rows, args.limit)
+        run_generate(client, rows, args.limit, args.workers)
     log.info("stats: %s", json.dumps(write_stats(raw, rows)))
 
 

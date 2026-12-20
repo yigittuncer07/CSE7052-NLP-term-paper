@@ -47,7 +47,7 @@ def read_jsonl(path):
 
 # ---------------------------------------------------------------- logs
 def parse_log(path):
-    """Item start times per step, the last item started, and how many items failed for good, from one log."""
+    """Item finish times per step, the last item finished, and how many items failed for good, from one log."""
     m = LOG_NAME_RE.match(path.name)
     start = datetime.strptime(m["stamp"], "%Y%m%d_%H%M%S")
     day, prev = start.date(), None
@@ -140,8 +140,8 @@ def generator_header(name, script, last_log, steps):
     if running and last_log and last_log["last"]:
         item = last_log["last"]
         age = (datetime.now() - item["time"]).total_seconds()
-        lines.append(f"  now on    {item['step']} [{item['n']}/{item['of']} of this run] {item['what'][:70]}"
-                     f"  (started {fmt_duration(age)} ago)")
+        lines.append(f"  last done {item['step']} [{item['n']}/{item['of']} of this run] {item['what'][:70]}"
+                     f"  ({fmt_duration(age)} ago)")
     elif not running and current is not None:
         lines.append("  stopped before finishing; rerun to resume (tmuxinator start)")
     return lines

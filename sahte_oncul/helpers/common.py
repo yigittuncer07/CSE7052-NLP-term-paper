@@ -4,6 +4,7 @@ import logging
 import os
 import random
 import re
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from pathlib import Path
 
@@ -15,6 +16,11 @@ ROOT = Path(__file__).parent.parent
 DATA = ROOT / "data"
 FEW_SHOT_DIR = ROOT / "few_shot"
 LOG_DIR = ROOT / "logs"
+
+# Requests in flight per generator. vLLM batches them, so throughput grows almost linearly at this size;
+# one request used ~3.5% of the KV cache, so 8 leaves plenty of room. Lower it with --workers for an
+# endpoint with a concurrency limit.
+DEFAULT_WORKERS = 8
 
 log = logging.getLogger("pipeline")
 
@@ -57,6 +63,25 @@ def numbers(text):
     text = text.replace("≥", ">=").replace("≤", "<=").replace("%", " % ")
     text = re.sub(r"(\d),(\d)", r"\1.\2", text)  # 1,4 -> 1.4
     return set(re.findall(r"\d+(?:\.\d+)?", text))
+
+
+# ---------------------------------------------------------------- concurrency
+def run_parallel(items, work, workers, on_done):
+    """Run work(item) on up to `workers` threads. on_done(n, item, result) runs in the calling thread as each
+    item finishes (n counts finished items), so only one thread ever writes the output files."""
+    pool = ThreadPoolExecutor(max_workers=workers)
+    futures = {pool.submit(work, item): item for item in items}
+    try:
+        for n, future in enumerate(as_completed(futures), 1):
+            on_done(n, futures[future], future.result())
+    except KeyboardInterrupt:
+        # Nothing is half-written (workers never write), so drop the calls in flight and exit now
+        # instead of waiting for them; those items are retried on the next run.
+        log.info("interrupted: unfinished items are retried on the next run")
+        logging.shutdown()
+        os._exit(130)
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
 
 
 # ---------------------------------------------------------------- logging
