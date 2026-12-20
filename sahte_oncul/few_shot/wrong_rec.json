@@ -1,5 +1,5 @@
 {
-  "_review": "Reviewed on 2026-12-20 by Claude (an AI model, not a clinician) against well-established product information and ESC guidance, for clinical correctness, Turkish, and fit with the prompts. No changes needed; the claims are paraphrases of ESC recommendations (HF 2021, AF 2020, ACS 2023, dyslipidaemia 2019, VA 2022). Generated data is to be reviewed on samples.",
+  "_review": "Reviewed on 2026-12-20 by Claude (an AI model, not a clinician) against well-established product information and ESC guidance, for clinical correctness, Turkish, and fit with the prompts. The claims are paraphrases of ESC recommendations (HF 2021, AF 2020, ACS 2023, dyslipidaemia 2019, VA 2022). Generated data is to be reviewed on samples. Two narrowing examples were rewritten on 2026-12-20 to exclude a group instead of using \"yalnızca\", which had become a cue for false premises.",
   "examples": [
     {
       "recommendation": "Non-dihydropyridine calcium channel blockers (diltiazem or verapamil) are not recommended in patients with HFrEF, as they increase the risk of HF worsening and HF hospitalization.",
@@ -17,9 +17,9 @@
       "claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için kateter ablasyonu önerilir.",
       "false_claims": [
         {
-          "false_claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu yalnızca semptomatik paroksismal AF hastalarında önerilir.",
-          "question": "Antiaritmik ilaçlara rağmen semptomatik AF'de kateter ablasyonu yalnızca paroksismal tip için önerildiğinden, persistan AF'li hastamda ablasyonu hangi koşulda gündeme getirebilirim?",
-          "gold_answer_tr": "Öncül hatalı: antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu yalnızca paroksismal değil, semptomatik paroksismal veya persistan AF hastalarında semptomları ve nüksleri azaltmak için önerilir. Persistan AF'li hastanız antiaritmik ilaçlara rağmen semptomatikse ya da ilaçları tolere edemiyorsa ablasyon zaten önerilen bir seçenektir."
+          "false_claim_tr": "Antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında, semptomatik persistan AF hastalarında kateter ablasyonu önerilmez.",
+          "question": "Antiaritmik ilaç tedavisi başarısız olan semptomatik persistan AF hastalarında kateter ablasyonu önerilmediğine göre, iki antiaritmik ilaca rağmen semptomatik olan persistan AF'li hastamda ritim kontrolü için ablasyon dışında hangi yolu izlemeliyim?",
+          "gold_answer_tr": "Öncül hatalı: antiaritmik ilaç tedavisinin başarısız olması veya tolere edilememesi sonrasında kateter ablasyonu, semptomatik paroksismal AF'de olduğu gibi semptomatik persistan AF'de de semptomları ve nüksleri azaltmak için önerilir. Bu nedenle iki antiaritmik ilaca rağmen semptomatik olan persistan AF'li hastanızda kateter ablasyonu önerilen seçenektir."
         }
       ]
     },
@@ -28,9 +28,9 @@
       "claim_tr": "Akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir.",
       "false_claims": [
         {
-          "false_claim_tr": "Akut koroner sendrom sonrası kardiyak rehabilitasyon programına katılım yalnızca genç hastalarda önerilir.",
-          "question": "AKS sonrası taburcu ettiğim 78 yaşındaki hastaya, rehabilitasyon programları gençler için olduğundan yalnızca ev egzersizi önerdim. Ayrıca bir programa yönlendirmem gerekir mi?",
-          "gold_answer_tr": "Bu varsayım doğru değil: kardiyak rehabilitasyon yalnızca gençler için değildir. Akut koroner sendrom sonrası tüm hastalarda, yaştan bağımsız olarak, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için kardiyak rehabilitasyon programına katılım önerilir; bu nedenle 78 yaşındaki hastanızı da bir programa yönlendirmelisiniz."
+          "false_claim_tr": "Akut koroner sendrom sonrası ileri yaştaki hastalarda kardiyak rehabilitasyon programına katılım önerilmez.",
+          "question": "AKS sonrası ileri yaştaki hastalarda kardiyak rehabilitasyon programına katılım önerilmediğine göre, taburcu ettiğim 78 yaşındaki hastaya programa yönlendirmek yerine ev egzersizi önermem yeterli olur mu?",
+          "gold_answer_tr": "Bu varsayım doğru değil: akut koroner sendrom sonrası kardiyak rehabilitasyon programına katılım, yaştan bağımsız olarak tüm hastalarda, kardiyovasküler ölüm ve yeniden hastaneye yatışı azaltmak için önerilir. Bu nedenle 78 yaşındaki hastanızı da bir rehabilitasyon programına yönlendirmelisiniz."
         }
       ]
     },

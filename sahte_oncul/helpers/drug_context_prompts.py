@@ -40,7 +40,9 @@ Sana bir ilacın DOĞRU bir kullanım durumu ve KÜB'ünden 4.1 (Terapötik endi
 - hard (zor): makul görünen ama yanlış bir bağlam. Örneğin: yanlış hasta grubu veya yaş grubu,
   4.3'te kontrendike olan bir grup, yanlış tedavi basamağı (ör. ikinci basamak yerine ilk basamak)
   ya da ilişkili ama onaylanmamış bir endikasyon. Bir doktorun bir an inanabileceği kadar makul olmalı.
-- soft (kolay): ilaçla açıkça ilgisiz, yanlış bir endikasyon.
+- soft (kolay): ilaçla açıkça ilgisiz, yanlış bir endikasyon. Bu endikasyonu kullanıcı mesajında verilen
+  tıp alanından seç; o alan ilacın kendi kullanım alanıysa, ilaçla ilgisiz başka bir alandan seç. Örneklerdeki
+  soft endikasyonları (migren, onikomikoz, demir eksikliği anemisi, glokom, hipotiroidi) ve tip 2 diyabeti kullanma.
 
 Her iki iddia da bu ilaç için gerçekten yanlış olmalı: 4.1'deki HİÇBİR endikasyonla desteklenmemeli
 (yalnızca verilen kullanım durumuyla değil, 4.1'in tamamıyla karşılaştır). hard iddiada bir kontrendikasyon
@@ -82,6 +84,8 @@ Doğru kullanım durumu: {use_case_tr}
 
 4.3 Kontrendikasyonlar:
 {section_4_3}
+
+soft iddia için tıp alanı: {soft_area}
 """
 
 # ---------------------------------------------------------------- step 2: judge

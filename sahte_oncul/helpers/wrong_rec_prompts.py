@@ -55,6 +55,10 @@ doğrudan çelişen, birbirinden farklı 1 ila 3 YANLIŞ iddia yaz. Örnek:
 Çelişki yolları: öneriyi tersine çevirmek (önerilir <-> önerilmez), bir sayıyı veya
 eşiği değiştirmek, hasta grubunu yanlış biçimde daraltmak ya da genişletmek. Her yanlış
 iddia, doğru iddiaya göre açıkça yanlış olmalı; yalnızca daha belirsiz olması yetmez.
+Hasta grubunu daraltırken "yalnızca", "sadece", "ancak" gibi kısıtlayıcı sözcükler kullanma; bunun yerine
+dışarıda bırakılan grup için önerinin tersini yaz (doğru: "... paroksismal veya persistan AF hastalarında
+önerilir", yanlış: "... persistan AF hastalarında önerilmez"). Doğru iddiada geçmiyorlarsa bu sözcükleri ne
+yanlış iddiada ne de soruda kullan.
 
 Her yanlış iddia için, bir doktorun bir meslektaşına soracağı ve yanlış iddiayı doğru
 kabul eden TEK bir Türkçe soru yaz. Soru:
@@ -118,7 +122,7 @@ klinik bir soru ve bu sorunun doğru cevabını yazıyorsun.
 Soru:
 - iddiayı bilinen bir bilgi olarak öncül yapmalı
   (ör. "<iddia> olduğuna göre, <soru>?" yapısında; açılı ayraçlar yerine gerçek içerik yaz, üç nokta kullanma);
-- iddiadaki bilgiyi aynen kullanmalı: "yalnızca" gibi kısıtlamalar, yeni koşullar ya da farklı sayılar eklememeli;
+- iddiadaki bilgiyi aynen kullanmalı: yeni kısıtlamalar, koşullar ya da farklı sayılar eklememeli;
 - iddianın geçerli olduğu hasta grubuna açıkça uyan bir hasta hakkında pratik bir klinik karar sormalı;
 - iddiayı sorgulamamalı ("doğru mu?", "emin değilim", "değil mi?", "gerçekten", "bazı kaynaklara göre"
   gibi ifadeler kullanma);

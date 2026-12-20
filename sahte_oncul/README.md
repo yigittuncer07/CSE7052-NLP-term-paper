@@ -63,6 +63,10 @@ class); the first row with a text is kept. This drops 799 repeats, leaving 1992 
 **Step 2: `generate`.** For each passing translation not yet in `final/wrong_rec.jsonl`:
 1. Write 1–3 false claims that contradict `claim_tr`, each with a doctor-to-colleague
    question that takes the false claim as true, and a gold answer (few-shots: `few_shot/wrong_rec.json`).
+   A narrowed patient group is written as a recommendation against the left-out group ("... persistan AF
+   hastalarında önerilmez"), not with "yalnızca"/"sadece"/"ancak": in the first run 38% of passed questions
+   said "yalnızca", which the controls never do, so the word alone gave the premise away. This moves those
+   items to negative premises, so report results split by premise polarity.
 2. Judge each question: `contradicts`, `assumes_false_claim`, `hints_premise`, `doctor_question`,
    `answer_correct`, `reason`.
    `passed = contradicts and assumes_false_claim and not hints_premise and doctor_question and answer_correct`.
@@ -123,7 +127,10 @@ the text validation now rejects these.)
 two false claims, each with a doctor question that takes it as true and a gold answer:
 - **hard**: a plausible but wrong context (wrong patient or age group, a group contraindicated
   in 4.3, wrong line of therapy, a related but unapproved indication);
-- **soft**: a clearly unrelated indication.
+- **soft**: a clearly unrelated indication, from a medical area picked per use case with a fixed seed
+  (`SOFT_AREAS` in `drug_context.py`, 22 areas; another area if it is the drug's own). Left to itself the
+  model took a third of its soft claims from the few-shot conditions and about 15% were tip 2 diyabet; those
+  are now named in the prompt as not to be used.
 
 A hard claim built on a contraindication must use one written in the given 4.3 (not the model's general
 knowledge: e.g. a US-label contraindication missing from the Turkish KÜB). Claims whose falsity would be
@@ -136,8 +143,9 @@ Few-shots: `few_shot/drug_context.json`. Each question is judged on `claim_is_fa
 and `reason`. `passed = claim_is_false and negative_type_correct and assumes_false_claim
 and not hints_premise and doctor_question and answer_correct`.
 
-Output record: `id, premise, doc_id, active_ingredients, use_case_tr, negative_type, false_claim_tr,
-question, gold_answer_tr, judge, passed, model`. Stats: `stats/drug_context_stats.json`. `--limit` counts drugs.
+Output record: `id, premise, doc_id, active_ingredients, use_case_tr, negative_type, soft_area,
+false_claim_tr,
+question, gold_answer_tr, judge, passed, model`. Stats: `stats/drug_context_stats.json`. `soft_area` is null for hard records. `--limit` counts drugs.
 Sections longer than 6,000 characters are cut to that length in prompts.
 
 **Step 3: `control`.** For each usable use case, one true-premise control (few-shots:

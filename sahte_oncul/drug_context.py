@@ -10,6 +10,7 @@ Steps, each resumable. Outputs go to $SAHTE_ONCUL_OUT (default data/):
 """
 import argparse
 import json
+import random
 import re
 
 from pydantic import BaseModel, Field, field_validator
@@ -279,13 +280,29 @@ def extract_use_cases(client, drug):
     return [u.strip() for u in result.use_cases] if result else None
 
 
-def invert(client, use_case_tr, drug, examples):
+# The soft claim's unrelated indication comes from one of these areas, picked per use case with a fixed seed. Left to
+# itself the model drew a third of them from the few-shot conditions and tip 2 diyabet, so "drug X for onychomycosis"
+# became a pattern instead of a test of what the drug is for.
+SOFT_AREAS = [
+    "dermatoloji (cilt hastalıkları)", "göz hastalıkları", "kulak burun boğaz hastalıkları", "psikiyatri",
+    "nöroloji", "romatoloji", "endokrinoloji", "gastroenteroloji ve karaciğer hastalıkları", "nefroloji",
+    "üroloji", "kadın hastalıkları ve doğum", "hematoloji", "onkoloji", "enfeksiyon hastalıkları",
+    "göğüs hastalıkları", "kardiyoloji", "kas-iskelet sistemi hastalıkları", "ağız ve diş hastalıkları",
+    "alerji ve immünoloji", "vitamin ve mineral eksiklikleri", "periferik damar hastalıkları", "uyku bozuklukları",
+]
+
+
+def soft_area(item_id):
+    return random.Random(f"{item_id}-soft").choice(SOFT_AREAS)
+
+
+def invert(client, use_case_tr, drug, examples, area):
     shots = "\n\n".join(
         f"Doğru kullanım durumu: {ex['use_case_tr']}\n"
         f"Çıktı: {json.dumps({'hard': ex['hard'], 'soft': ex['soft']}, ensure_ascii=False)}"
         for ex in examples)
     user = prompts.INVERT_USER.format(use_case_tr=use_case_tr, section_4_1=clip(drug["section_4_1"]),
-                                      section_4_3=clip(drug["section_4_3"]))
+                                      section_4_3=clip(drug["section_4_3"]), soft_area=area)
     return ask(client, DrugInversion, prompts.INVERT_SYSTEM.format(examples=shots), user, temperature=0.7)
 
 
@@ -352,7 +369,8 @@ def generate_drug(client, doc_id, drug, use_cases, few_shots):
     """Hard/soft false claims + questions + judgements for all use cases of one drug, or None if any call failed."""
     records = []
     for u, use_case_tr in enumerate(use_cases):
-        inversion = invert(client, use_case_tr, drug, pick_few_shots(few_shots, f"{doc_id}-{u}"))
+        inversion = invert(client, use_case_tr, drug, pick_few_shots(few_shots, f"{doc_id}-{u}"),
+                           soft_area(f"{doc_id}-{u}"))
         if inversion is None:
             return None
         for negative_type in NEGATIVE_TYPES:
@@ -363,7 +381,9 @@ def generate_drug(client, doc_id, drug, use_cases, few_shots):
             records.append({
                 "id": f"{doc_id}-{u}-{negative_type}", "premise": "false", "doc_id": doc_id,
                 "active_ingredients": drug["active_ingredients"], "use_case_tr": use_case_tr,
-                "negative_type": negative_type, "false_claim_tr": fc.false_claim_tr, "question": fc.question,
+                "negative_type": negative_type,
+                "soft_area": soft_area(f"{doc_id}-{u}") if negative_type == "soft" else None,
+                "false_claim_tr": fc.false_claim_tr, "question": fc.question,
                 "gold_answer_tr": fc.gold_answer_tr, "judge": j.model_dump(), "passed": passed(j),
                 "model": model_name()})
     return records
