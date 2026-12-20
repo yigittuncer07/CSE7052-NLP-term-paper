@@ -139,8 +139,15 @@ def make_client():
             raise SystemExit(f"{key} is not set (see .env.example)")
     raw = openai.OpenAI(base_url=os.environ["LLM_BASE_URL"], api_key=os.environ["LLM_API_KEY"],
                         max_retries=0, timeout=1800)  # reasoning model: long thinking, don't cut it off
-    log.info("model: %s", os.environ["LLM_MODEL"])
+    log.info("model: %s, thinking %s", os.environ["LLM_MODEL"], "on" if thinking() else "off")
     return instructor.from_openai(raw)
+
+
+def thinking():
+    """Whether to ask the model to think before answering (LLM_THINKING, on unless set to 0). MedGemma's chat
+    template has thinking off unless the request sets enable_thinking; vLLM returns the thinking in
+    reasoning_content, which is not used."""
+    return os.environ.get("LLM_THINKING", "1") != "0"
 
 
 def ask(client, response_model, system, user, temperature):
@@ -150,6 +157,7 @@ def ask(client, response_model, system, user, temperature):
         return client.chat.completions.create(
             model=os.environ["LLM_MODEL"], response_model=response_model, temperature=temperature,
             max_retries=1,  # one re-ask if the reply fails the schema or a validator; network errors are not retried
+            extra_body={"chat_template_kwargs": {"enable_thinking": thinking()}},
             messages=[{"role": "system", "content": system}, {"role": "user", "content": user}])
     except Exception as e:
         log.error("  call failed for good: %s: %s", type(e).__name__, str(e)[:200])

@@ -186,7 +186,7 @@ data_v2/                     the run the tmuxinator session writes (SAHTE_ONCUL_
   stats/                     wrong_rec_stats.json, drug_context_stats.json
   logs/                      one log per run: <generator>_<timestamp>_<step>.log (not in git)
   reports.md                 progress history (written by report.py --watch)
-.env                         LLM_BASE_URL, LLM_API_KEY, LLM_MODEL (not in git; see .env.example)
+.env                         LLM_BASE_URL, LLM_API_KEY, LLM_MODEL, LLM_THINKING (not in git; see .env.example)
 ```
 
 Choose the output directory with `SAHTE_ONCUL_OUT` (relative to `sahte_oncul/`; default `data`). All three
@@ -209,7 +209,10 @@ cp .env.example .env        # then fill in LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
 cp <path>/kubkt_text.json data/raw/   # the full TİTCK crawl; or use the sample, see below
 ```
 
-Any OpenAI-compatible endpoint works.
+Any OpenAI-compatible endpoint works. The run uses `google/medgemma-2-26B-A4B-it` on vLLM. Its chat template has
+thinking off by default (Qwen had it on), so every request sends `"chat_template_kwargs": {"enable_thinking": true}`;
+set `LLM_THINKING=0` to turn it off. vLLM returns the thinking in `reasoning_content`, which is not kept. Each
+record's `model` field names the model that wrote it.
 
 ### Sample data
 
