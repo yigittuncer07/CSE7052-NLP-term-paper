@@ -1,0 +1,39 @@
+{
+  "documents_loaded": 29315,
+  "kub_kept": 13553,
+  "kt_dropped": 15762,
+  "section_4_1_not_found": 198,
+  "active_ingredient_not_found": 522,
+  "duplicates_removed": 10324,
+  "drugs_after_dedup": 2509,
+  "section_4_3_not_found": 11,
+  "model": "google/medgemma-2-26B-A4B-it",
+  "drugs_used": 2115,
+  "use_cases_extracted": 5733,
+  "use_case_number_check_failures": 34,
+  "false_claims_generated": {
+    "hard": 4756,
+    "soft": 4756
+  },
+  "judge_failures": {
+    "claim_is_false": 0,
+    "negative_type_correct": 2,
+    "assumes_false_claim": 44,
+    "hints_premise": 12,
+    "doctor_question": 131,
+    "answer_correct": 4
+  },
+  "passed": {
+    "hard": 4718,
+    "soft": 4602
+  },
+  "control_questions": 5619,
+  "control_judge_failures": {
+    "premise_true": 10,
+    "no_contraindication": 12,
+    "hints_premise": 0,
+    "doctor_question": 2,
+    "answer_correct": 12
+  },
+  "control_passed": 5592
+}

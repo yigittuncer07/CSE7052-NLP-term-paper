@@ -1,0 +1,27 @@
+{
+  "model": "google/medgemma-2-26B-A4B-it",
+  "rows_loaded": 5098,
+  "repeated_recommendations_dropped": 799,
+  "rows_after_filter": 1992,
+  "translations_done": 1980,
+  "translation_number_check_failures": 12,
+  "translations_not_self_contained": 36,
+  "rows_with_questions": 1895,
+  "false_claims_generated": 4506,
+  "judge_failures": {
+    "contradicts": 38,
+    "assumes_false_claim": 185,
+    "hints_premise": 314,
+    "doctor_question": 288,
+    "answer_correct": 21
+  },
+  "passed": 3712,
+  "control_questions": 1924,
+  "control_judge_failures": {
+    "premise_true": 1,
+    "hints_premise": 0,
+    "doctor_question": 3,
+    "answer_correct": 16
+  },
+  "control_passed": 1905
+}
